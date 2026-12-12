@@ -19,6 +19,8 @@ Ferrent is a desktop and home-server BitTorrent client. These are in scope:
 - Handling of untrusted torrents, magnet links and peer data in this project's
   code: files written outside the download folder, crashes, escape sequences.
 - The CLI and desktop integration (`ferrent install-desktop`).
+- The updater (`src/update.rs`): any way to get an unsigned or altered package
+  installed, or to run something else as root.
 
 Bugs in the BitTorrent engine itself belong to
 [librqbit](https://github.com/ikatson/rqbit); report them there, and feel free

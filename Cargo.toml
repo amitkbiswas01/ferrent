@@ -37,6 +37,8 @@ notify-rust = "4"
 # Web UI / local control API and CLI client.
 axum = "0.8"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+# Ed25519 check of downloaded updates. Already built for rustls and librqbit.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 
 # Debian package, built with `cargo deb` (https://github.com/kornelski/cargo-deb).
 [package.metadata.deb]

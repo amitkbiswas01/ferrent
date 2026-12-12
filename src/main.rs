@@ -5,6 +5,7 @@ mod format;
 mod gui;
 mod localuser;
 mod settings;
+mod update;
 mod web;
 
 use std::path::PathBuf;
@@ -178,7 +179,8 @@ fn run_gui(
     let result = gui::run(engine.clone(), rt.handle().clone(), initial);
     rt.block_on(engine.shutdown());
     rt.shutdown_timeout(std::time::Duration::from_secs(3));
-    result
+    result?;
+    update::restart_if_requested()
 }
 
 async fn run_daemon(settings: Settings) -> anyhow::Result<()> {

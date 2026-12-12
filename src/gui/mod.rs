@@ -6,6 +6,7 @@
 mod details;
 mod dialogs;
 mod prefs;
+mod updater;
 
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -66,6 +67,7 @@ pub(crate) enum Msg {
     CreatePath(PathBuf),
     CreateSave(PathBuf),
     Created(Result<String, String>),
+    Update(updater::UpdateMsg),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -272,6 +274,7 @@ pub struct App {
     prefs: Option<prefs::PrefsState>,
     toasts: Vec<Toast>,
     logo: Option<egui::TextureHandle>,
+    updater: updater::Updater,
 }
 
 impl App {
@@ -332,7 +335,11 @@ impl App {
             prefs: None,
             toasts: Vec::new(),
             logo,
+            updater: Default::default(),
         };
+        if app.engine.settings().check_for_updates {
+            app.updater.check(&app.sp, false);
+        }
         app.open_sources(initial);
         app
     }
@@ -540,6 +547,7 @@ impl App {
                 Msg::CreatePath(p) => self.dialogs.set_create_path(p, &self.engine.settings()),
                 Msg::CreateSave(p) => self.dialogs.set_create_output(p),
                 Msg::Created(res) => self.dialogs.set_created(res),
+                Msg::Update(m) => self.updater.handle(m, &self.sp),
             }
         }
     }
@@ -747,6 +755,10 @@ impl App {
                         ui.close();
                     }
                     ui.separator();
+                    if ui.button("Check for updates…").clicked() {
+                        self.updater.check(&self.sp, true);
+                        ui.close();
+                    }
                     if ui.button("About").clicked() {
                         self.dialogs.about = true;
                         ui.close();
@@ -845,6 +857,20 @@ impl App {
                     RichText::new("Restart to apply network settings")
                         .color(ui.visuals().warn_fg_color),
                 );
+            }
+            if let Some(v) = self.updater.installed_version() {
+                ui.separator();
+                if ui.link(format!("Restart to use {APP_NAME} {v}")).clicked() {
+                    self.updater.open = true;
+                }
+            } else if let Some(r) = &self.updater.available {
+                ui.separator();
+                if ui
+                    .link(format!("⬆ {APP_NAME} {} is available", r.version))
+                    .clicked()
+                {
+                    self.updater.show_available();
+                }
             }
         });
     }
@@ -1104,6 +1130,7 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ui, |ui| self.torrent_table(ui));
 
         dialogs::show(self, &ctx);
+        updater::show(self, &ctx);
         prefs::show(self, &ctx);
         self.show_toasts(&ctx);
         self.drop_overlay(&ctx);

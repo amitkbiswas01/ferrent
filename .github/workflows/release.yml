@@ -84,10 +84,39 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+
+      # The app installs updates only if they carry a valid signature from
+      # this key (public half in src/update.rs). Store the private key, in PEM
+      # form, as the repository secret FERRENT_SIGNING_KEY.
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.FERRENT_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::the FERRENT_SIGNING_KEY secret is not set"
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          public=$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')
+          if ! grep -q "const PUBLIC_KEY: &str = \"$public\"" src/update.rs; then
+            echo "::error::FERRENT_SIGNING_KEY does not match PUBLIC_KEY in src/update.rs"
+            exit 1
+          fi
+          for f in dist/*.deb dist/*.tar.gz; do
+            openssl pkeyutl -sign -rawin -inkey "$key" -in "$f" -out "$f.sig"
+            openssl pkeyutl -verify -rawin -pubin -inkey <(openssl pkey -in "$key" -pubout) \
+              -in "$f" -sigfile "$f.sig" >/dev/null
+          done
+          ls -l dist
 
       - name: Checksums
         working-directory: dist

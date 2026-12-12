@@ -75,6 +75,8 @@ pub struct Settings {
     // --- Desktop ---
     pub notify_on_complete: bool,
     pub notify_on_add: bool,
+    /// Ask GitHub for a newer release when the GUI starts.
+    pub check_for_updates: bool,
 }
 
 impl Default for Settings {
@@ -125,6 +127,7 @@ impl Default for Settings {
 
             notify_on_complete: true,
             notify_on_add: false,
+            check_for_updates: false,
         }
     }
 }

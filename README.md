@@ -46,6 +46,18 @@ The package adds Ferrent to the app menu and registers it for magnet links and
 `.torrent` files. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, or
 later). The release also has plain `.tar.gz` builds and a `SHA256SUMS` file.
 
+### Updating
+
+Choose **☰ → Check for updates…**. When a newer release exists, Ferrent shows
+its notes and can download and install it: it checks the package's signature,
+installs it with apt (your system asks for your password), and restarts. To be
+told about new releases at startup, turn on **Preferences → Desktop → Check for
+updates when Ferrent starts**; it is off by default, since it contacts
+github.com.
+
+In-app updates work for the `.deb` package, in versions after 0.1.0. Other copies
+show the release page instead; update those the way you installed them.
+
 ### From source
 
 Install Rust from <https://rustup.rs>, then from a clone of this repository:
@@ -150,6 +162,7 @@ Run `ferrent --help` or `ferrent <command> --help` for all options.
 | `~/.config/ferrent/settings.json` | Preferences (edit while Ferrent is closed) |
 | `~/.local/share/ferrent/session/` | Torrent list and fast-resume data |
 | `~/.local/share/ferrent/torrents.json` | Queue order, ratios, dates, per-torrent seed rules |
+| `~/.local/share/ferrent/update/` | A downloaded update, until it is installed |
 
 Network settings (port, µTP, UPnP, DHT, LSD, peer limit, blocklist) and the
 remote access settings apply after a restart.
@@ -179,6 +192,12 @@ protected as follows:
   named `bin` is refused when downloading straight into your home folder.
 - **Files.** `settings.json` (which may hold the password) is readable only by
   you.
+- **Updates.** Every release file is signed with an Ed25519 key that only the
+  release workflow can use. The public key is built into Ferrent, which
+  installs a downloaded update only if its signature matches. A changed or
+  replaced package is refused before anything runs as root. Ferrent contacts
+  github.com only when you check for updates, or at startup if you turned that
+  on.
 
 Remote access uses HTTP, not HTTPS, so the password crosses the network
 unencrypted. Use it on trusted networks, or put Ferrent behind a reverse proxy
@@ -248,6 +267,22 @@ in `Cargo.toml`, commit, then push a matching tag; the release workflow builds
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
+
+Releases must be signed, or the workflow stops. The private key lives in the
+repository secret `FERRENT_SIGNING_KEY` (an Ed25519 key in PEM form); its
+public half is `PUBLIC_KEY` in `src/update.rs`, and the workflow checks that
+the two match. To make a new key pair (old releases then cannot update past
+the change):
+
+```bash
+openssl genpkey -algorithm ed25519 -out signing-key.pem
+openssl pkey -in signing-key.pem -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n'
+```
+
+To test the updater against a local server, debug builds read
+`FERRENT_UPDATE_API` (URL of a JSON file shaped like GitHub's "latest release"
+answer) and `FERRENT_UPDATE_PKEXEC` (a stand-in for `pkexec`). Release builds
+ignore both.
 
 Run with more logging:
 

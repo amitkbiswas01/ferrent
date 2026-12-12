@@ -244,6 +244,13 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     ui.checkbox(&mut s.notify_on_complete, "Notify when a download completes");
                     ui.checkbox(&mut s.notify_on_add, "Notify when a torrent is added");
                     ui.add_space(6.0);
+                    ui.checkbox(&mut s.check_for_updates, "Check for updates when Ferrent starts");
+                    ui.label(
+                        RichText::new("Asks github.com for the latest release. You can also check from ☰ → Check for updates.")
+                            .weak()
+                            .small(),
+                    );
+                    ui.add_space(6.0);
                     ui.label(
                         RichText::new(
                             "To open magnet links from your browser with this app, run:\n  ferrent install-desktop",
