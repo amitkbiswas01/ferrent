@@ -5,7 +5,7 @@ use std::process::Command;
 
 use anyhow::Context;
 
-use crate::settings::{APP_ID, APP_NAME};
+use crate::settings::APP_ID;
 
 pub const ICON_SVG: &str = include_str!("../assets/icon.svg");
 
@@ -75,28 +75,29 @@ fn exec_quote(path: &Path) -> anyhow::Result<String> {
     Ok(out)
 }
 
+/// The menu entry shipped in the .deb package runs `ferrent` from the PATH;
+/// the per-user copy written here runs this exact executable instead.
+const DESKTOP_TEMPLATE: &str = include_str!("../assets/ferrent.desktop");
+const TEMPLATE_EXEC: &str = "Exec=ferrent %U";
+
 fn desktop_entry(exe: &Path) -> anyhow::Result<String> {
     let exe = exec_quote(exe)?;
-    Ok(format!(
-        "[Desktop Entry]
-Type=Application
-Name={APP_NAME}
-GenericName=BitTorrent Client
-Comment=Download and share files over BitTorrent
-Exec={exe} %U
-Icon={APP_ID}
-Terminal=false
-Categories=Network;FileTransfer;P2P;
-MimeType=application/x-bittorrent;x-scheme-handler/magnet;
-StartupWMClass={APP_ID}
-Keywords=torrent;magnet;download;p2p;
-"
-    ))
+    Ok(DESKTOP_TEMPLATE.replace(TEMPLATE_EXEC, &format!("Exec={exe} %U")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::APP_NAME;
+
+    #[test]
+    fn desktop_entry_runs_this_executable() {
+        assert!(DESKTOP_TEMPLATE.contains(TEMPLATE_EXEC));
+        let entry = desktop_entry(Path::new("/opt/ferrent/ferrent")).unwrap();
+        assert!(entry.contains("Exec=\"/opt/ferrent/ferrent\" %U\n"));
+        assert!(entry.contains(&format!("Icon={APP_ID}\n")));
+        assert!(entry.contains(&format!("Name={APP_NAME}\n")));
+    }
 
     #[test]
     fn quotes_exec_paths() {

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Ferrent
+GenericName=BitTorrent Client
+Comment=Download and share files over BitTorrent
+Exec=ferrent %U
+Icon=ferrent
+Terminal=false
+Categories=Network;FileTransfer;P2P;
+MimeType=application/x-bittorrent;x-scheme-handler/magnet;
+StartupWMClass=ferrent
+Keywords=torrent;magnet;download;p2p;

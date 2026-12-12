@@ -3,12 +3,14 @@ name = "ferrent"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "A BitTorrent client for Linux with a desktop GUI, web UI and CLI, written in pure Rust"
+description = "BitTorrent client for Linux with a desktop GUI, web UI and CLI"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["bittorrent", "torrent", "magnet", "p2p", "gui"]
 categories = ["network-programming", "command-line-utilities", "gui"]
 exclude = ["/.github", "/docs"]
+homepage = "https://github.com/amitkbiswas01/ferrent"
+repository = "https://github.com/amitkbiswas01/ferrent"
 
 [dependencies]
 # BitTorrent engine (DHT, PEX, magnets, uTP, UPnP, trackers). rustls instead of OpenSSL: no system -dev packages needed.
@@ -36,6 +38,32 @@ notify-rust = "4"
 # Web UI / local control API and CLI client.
 axum = "0.8"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+
+# Debian package, built with `cargo deb` (https://github.com/kornelski/cargo-deb).
+[package.metadata.deb]
+maintainer = "Amit Biswas <amitkbiswas01@users.noreply.github.com>"
+copyright = "2026, Amit Biswas"
+section = "net"
+priority = "optional"
+extended-description = """\
+Ferrent is a BitTorrent client with the feature set of Transmission: magnet \
+links, DHT, PEX, local peer discovery, uTP, UPnP, a download queue, seed \
+limits, speed limits with a schedule, a watch folder and torrent creation. \
+It has a desktop window, a web UI for headless use (ferrent daemon) and a \
+command line."""
+# libc etc. are found automatically. The desktop window loads OpenGL, X11 or
+# Wayland, and D-Bus at run time; the daemon and CLI run without them.
+depends = "$auto"
+recommends = "libegl1, libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxrender1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libdbus-1-3, xdg-utils, xdg-desktop-portal"
+assets = [
+    ["target/release/ferrent", "usr/bin/", "755"],
+    ["assets/ferrent.desktop", "usr/share/applications/", "644"],
+    ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/ferrent.svg", "644"],
+    ["assets/icon.png", "usr/share/icons/hicolor/256x256/apps/ferrent.png", "644"],
+    ["README.md", "usr/share/doc/ferrent/", "644"],
+    ["LICENSE-MIT", "usr/share/doc/ferrent/", "644"],
+    ["LICENSE-APACHE", "usr/share/doc/ferrent/", "644"],
+]
 
 # Debug builds: keep line numbers for backtraces, but skip full debug info,
 # which makes the build folder several gigabytes larger.

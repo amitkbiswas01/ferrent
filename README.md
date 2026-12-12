@@ -32,6 +32,22 @@ Linux desktop already has.
 
 ## Install
 
+### Debian, Ubuntu and derivatives
+
+Download the `.deb` for your machine (`amd64` or `arm64`) from the
+[latest release](https://github.com/amitkbiswas01/ferrent/releases/latest),
+then:
+
+```bash
+sudo apt install ./ferrent_*.deb
+```
+
+The package adds Ferrent to the app menu and registers it for magnet links and
+`.torrent` files. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, or
+later). The release also has plain `.tar.gz` builds and a `SHA256SUMS` file.
+
+### From source
+
 Install Rust from <https://rustup.rs>, then from a clone of this repository:
 
 ```bash
@@ -41,8 +57,8 @@ cargo install --path .
 This puts `ferrent` in `~/.cargo/bin`. To build without installing, run
 `cargo build --release`; the program is then `target/release/ferrent`.
 
-To add Ferrent to the app menu and make it open magnet links and `.torrent`
-files from your browser:
+To add a source build to the app menu and make it open magnet links and
+`.torrent` files from your browser:
 
 ```bash
 ferrent install-desktop
@@ -185,6 +201,7 @@ src/
 assets/
   web/          Web UI (plain HTML, CSS and JavaScript; no build step)
   icon.svg      App icon (icon.png is the same icon for the window)
+  ferrent.desktop  Menu entry (packaged as is; install-desktop adapts it)
 ```
 
 The BitTorrent protocol work (peer wire, piece picking, trackers, DHT, PEX,
@@ -216,6 +233,20 @@ Compared with Transmission, these are missing:
 cargo fmt
 cargo clippy --all-targets -- -D warnings
 cargo test
+```
+
+Build the Debian package (needs `cargo install cargo-deb`):
+
+```bash
+cargo deb
+```
+
+The package lands in `target/debian/`. To publish a release, set the version
+in `Cargo.toml`, commit, then push a matching tag; the release workflow builds
+`.deb` and `.tar.gz` files for x86_64 and arm64 and attaches them:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
 ```
 
 Run with more logging:
