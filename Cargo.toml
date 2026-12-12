@@ -1,0 +1,50 @@
+[package]
+name = "ferrent"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A BitTorrent client for Linux with a desktop GUI, web UI and CLI, written in pure Rust"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["bittorrent", "torrent", "magnet", "p2p", "gui"]
+categories = ["network-programming", "command-line-utilities", "gui"]
+exclude = ["/.github", "/docs"]
+
+[dependencies]
+# BitTorrent engine (DHT, PEX, magnets, uTP, UPnP, trackers). rustls instead of OpenSSL: no system -dev packages needed.
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "http-api-client"] }
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+url = "2"
+chrono = "0.4"
+base64 = "0.22"
+
+# Desktop GUI: pure Rust, OpenGL via glow. X11/Wayland libraries are loaded at runtime.
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "clipboard", "persistence"] }
+egui_extras = { version = "0.38", default-features = false }
+# Only to switch on the bundled icon/emoji fonts used for toolbar symbols.
+egui = { version = "0.38", default-features = false, features = ["monochrome_emoji_fonts"] }
+rfd = "0.18"
+notify-rust = "4"
+
+# Web UI / local control API and CLI client.
+axum = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+
+# Debug builds: keep line numbers for backtraces, but skip full debug info,
+# which makes the build folder several gigabytes larger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -1,0 +1,245 @@
+# Ferrent
+
+A BitTorrent client for Linux, written in Rust, with the feature set of
+Transmission. One program, three ways to use it: a desktop window, a web UI,
+and a command line.
+
+![Ferrent desktop window](docs/screenshot-desktop.png)
+
+Everything is Rust. Building it needs only the Rust toolchain and the C
+compiler that Rust already uses for linking: no GTK, Qt, OpenSSL or other
+`-dev` packages. At runtime it uses the X11/Wayland and OpenGL libraries every
+Linux desktop already has.
+
+## Features
+
+| Area | What you get |
+|---|---|
+| Adding | `.torrent` files, magnet links, http(s) URLs, bare info hashes; drag and drop; paste with Ctrl+V |
+| Add dialog | Choose the download folder and which files to fetch before anything is written |
+| Peer discovery | Trackers (HTTP and UDP), DHT, PEX, local peer discovery (LAN) |
+| Transport | TCP and µTP; UPnP port forwarding |
+| Control | Start, stop, "start now" (skip the queue), verify local data, remove (optionally delete files) |
+| Files | Pick which files to download, when adding or later |
+| Queue | Limit how many torrents download at once; reorder the queue |
+| Seeding | Stop at a ratio (global or per torrent), or after N idle minutes |
+| Speed | Download/upload limits, alternative "turtle" limits, turtle schedule by time and weekday |
+| Automation | Watch folder: new `.torrent` files are added and renamed `*.torrent.added` |
+| Create | Make `.torrent` files from a file or folder, and start seeding at once |
+| Details | General info, per-file progress, peers, trackers, copy magnet link |
+| Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |
+| Remote | Web UI and JSON API (optional password), `ferrent` CLI commands |
+
+## Install
+
+Install Rust from <https://rustup.rs>, then from a clone of this repository:
+
+```bash
+cargo install --path .
+```
+
+This puts `ferrent` in `~/.cargo/bin`. To build without installing, run
+`cargo build --release`; the program is then `target/release/ferrent`.
+
+To add Ferrent to the app menu and make it open magnet links and `.torrent`
+files from your browser:
+
+```bash
+ferrent install-desktop
+```
+
+This writes `~/.local/share/applications/ferrent.desktop` and an icon, and sets
+Ferrent as the default app for `x-scheme-handler/magnet` and
+`application/x-bittorrent` with `xdg-mime`.
+
+## Use
+
+### Desktop app
+
+```bash
+ferrent
+```
+
+- Add `.torrent` files with **Open** (Ctrl+O) or by dropping them on the window.
+- Add magnet links with **Magnet** (Ctrl+U), or copy one and press Ctrl+V.
+- Right-click a torrent for more actions. Select one to see its details.
+- Settings are under ⚙ (Preferences).
+
+If Ferrent is already running, `ferrent some.torrent` hands the file to the open
+window instead of starting a second copy.
+
+### Web UI and headless use (server, NAS)
+
+```bash
+ferrent daemon
+```
+
+Then open <http://127.0.0.1:9095/>. The desktop app serves the same web UI
+while it runs.
+
+![Ferrent web UI](docs/screenshot-web.jpg)
+
+To reach it from other computers, set a username and password and turn on
+**Allow access from other computers** in Preferences → Remote (or in the
+settings file, below), then restart. Without a password, remote access stays
+off.
+
+To run it as a user service:
+
+```ini
+# ~/.config/systemd/user/ferrent.service
+[Unit]
+Description=Ferrent BitTorrent daemon
+
+[Service]
+ExecStart=%h/.cargo/bin/ferrent daemon
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user enable --now ferrent
+```
+
+### Command line
+
+These commands talk to the running app or daemon:
+
+```bash
+ferrent add 'magnet:?xt=urn:btih:…' ~/Downloads/debian.torrent
+ferrent list
+ferrent status
+ferrent stop 3
+ferrent start all
+ferrent start 4 --now          # skip the queue
+ferrent verify 2
+ferrent remove 5 --delete-data
+ferrent alt-speed on
+```
+
+Creating a torrent does not need a running instance:
+
+```bash
+ferrent create ~/Videos/talk.mp4 -t udp://tracker.example.org:1337/announce -o talk.torrent
+```
+
+Run `ferrent --help` or `ferrent <command> --help` for all options.
+
+## Files
+
+| Path | Contents |
+|---|---|
+| `~/.config/ferrent/settings.json` | Preferences (edit while Ferrent is closed) |
+| `~/.local/share/ferrent/session/` | Torrent list and fast-resume data |
+| `~/.local/share/ferrent/torrents.json` | Queue order, ratios, dates, per-torrent seed rules |
+
+Network settings (port, µTP, UPnP, DHT, LSD, peer limit, blocklist) and the
+remote access settings apply after a restart.
+
+## Security
+
+The control API and web UI are the parts other programs can reach. They are
+protected as follows:
+
+- **Local by default.** The API listens on 127.0.0.1 only. It listens on the
+  network only when remote access is on and a password is set.
+- **Same user only.** Without a password, only programs of the same Linux user
+  may connect; Ferrent checks the owner of each connection in `/proc/net/tcp`.
+  The CLI does the same check the other way: it never sends commands or the
+  password to a program of another user that took the port first.
+- **Password.** With a password, every request needs HTTP basic auth. After 5
+  wrong passwords, an address has to wait a minute.
+- **Browsers.** Every state-changing request needs an `X-Requested-By` header,
+  so other websites open in your browser cannot drive the API (CSRF). In local
+  mode, requests with a non-loopback `Host` header are refused (DNS rebinding).
+  Pages are served with a strict Content-Security-Policy and may not be framed.
+- **Untrusted names.** Torrent and file names come from strangers. The web UI
+  only ever inserts them as text; the CLI strips control characters; desktop
+  notifications escape markup. Torrents whose top-level name starts with a dot
+  are refused, so a torrent cannot replace `~/.bashrc` or files in `~/.config`
+  when the download folder is your home folder. For the same reason, a torrent
+  named `bin` is refused when downloading straight into your home folder.
+- **Files.** `settings.json` (which may hold the password) is readable only by
+  you.
+
+Remote access uses HTTP, not HTTPS, so the password crosses the network
+unencrypted. Use it on trusted networks, or put Ferrent behind a reverse proxy
+with TLS.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## How it is built
+
+```
+src/
+  main.rs       Command line; starts the GUI, the daemon, or a remote command
+  engine.rs     Wraps a librqbit session: queue, seed limits, schedule, watch folder, stats
+  settings.rs   Settings and XDG paths
+  web.rs        axum server: JSON API, embedded web UI, access checks
+  localuser.rs  Which user owns a local TCP connection (/proc/net/tcp)
+  client.rs     HTTP client for the CLI and the single-instance hand-off
+  desktop.rs    .desktop entry, icon, magnet/MIME registration
+  gui/          egui desktop app: main window, details panel, dialogs, preferences
+assets/
+  web/          Web UI (plain HTML, CSS and JavaScript; no build step)
+  icon.svg      App icon (icon.png is the same icon for the window)
+```
+
+The BitTorrent protocol work (peer wire, piece picking, trackers, DHT, PEX,
+µTP, UPnP, magnet metadata) is done by
+[librqbit](https://github.com/ikatson/rqbit). Ferrent adds the
+Transmission-style client on top. The desktop UI uses
+[egui](https://github.com/emilk/egui).
+
+## Not supported yet
+
+Compared with Transmission, these are missing:
+
+- Protocol encryption (MSE/PE). librqbit does not implement it, so peers that
+  require encryption will not connect.
+- File priorities (high/normal/low). Files can only be downloaded or skipped.
+- Per-torrent speed limits, and a separate seeding queue.
+- Moving a torrent's data to another folder, and a separate "incomplete" folder.
+- Tracker status (last announce, seeds/leechers per tracker), and editing trackers.
+- Transmission RPC compatibility: remote apps made for Transmission do not work.
+- Web seeds and WebTorrent (WebRTC) peers.
+- A magnet link whose only peers are on your LAN (no DHT, no trackers) can
+  take up to 5 minutes to start: Ferrent reads the file list before it adds
+  the torrent, and that lookup waits for the seeder's next LAN announcement.
+- A system tray icon.
+
+## Development
+
+```bash
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Run with more logging:
+
+```bash
+RUST_LOG=ferrent=debug,librqbit=info cargo run
+```
+
+To try two instances on one computer (one seeding, one downloading), give each
+its own folders and ports with `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and a
+`settings.json` that sets `download_dir`, `rpc_port` and `peer_port`. They find
+each other through local peer discovery.
+
+## License
+
+Ferrent is licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution you submit for
+inclusion in Ferrent, as defined in the Apache-2.0 license, is dual licensed as
+above, without any additional terms or conditions.
+
+Ferrent is not affiliated with the Transmission project.

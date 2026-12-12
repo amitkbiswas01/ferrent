@@ -1,0 +1,5 @@
+/target
+*.torrent.added
+.DS_Store
+.idea/
+.vscode/
