@@ -20,6 +20,9 @@ pub struct Settings {
     pub start_added_torrents: bool,
     /// Show the "add torrent" dialog (folder + file selection) when adding from the GUI.
     pub show_add_dialog: bool,
+    /// Delete a local .torrent file once its torrent is added. The "add"
+    /// dialog can change this for each torrent.
+    pub delete_torrent_files: bool,
     /// Automatically add .torrent files that appear in `watch_dir`.
     pub watch_dir_enabled: bool,
     pub watch_dir: PathBuf,
@@ -84,6 +87,7 @@ impl Default for Settings {
             download_dir,
             start_added_torrents: true,
             show_add_dialog: true,
+            delete_torrent_files: false,
             watch_dir_enabled: false,
             download_queue_enabled: true,
             download_queue_size: 5,

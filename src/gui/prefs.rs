@@ -80,13 +80,19 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         &mut s.show_add_dialog,
                         "Show the options dialog when adding (choose folder and files)",
                     );
+                    ui.checkbox(&mut s.delete_torrent_files, "Delete .torrent files after adding them");
                     ui.add_space(6.0);
                     ui.checkbox(&mut s.watch_dir_enabled, "Automatically add .torrent files from a folder");
                     ui.add_enabled_ui(s.watch_dir_enabled, |ui| {
                         folder_row(ui, "Watch folder:", &mut s.watch_dir, || {
                             pick = Some((FolderTarget::WatchDir, PathBuf::new()));
                         });
-                        ui.label(RichText::new("Added files are renamed to *.torrent.added.").weak().small());
+                        let note = if s.delete_torrent_files {
+                            "Added files are deleted."
+                        } else {
+                            "Added files are renamed to *.torrent.added."
+                        };
+                        ui.label(RichText::new(note).weak().small());
                     });
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {

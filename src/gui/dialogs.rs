@@ -30,6 +30,9 @@ struct AddDialog {
     dir: String,
     wanted: Vec<bool>,
     start: bool,
+    /// Whether the source is a local .torrent file, which can be deleted.
+    is_file: bool,
+    delete_file: bool,
     opened: Instant,
 }
 
@@ -65,6 +68,7 @@ impl Dialogs {
             Source::Uri(u) => u.clone(),
             Source::Bytes(_) => "torrent file".into(),
         };
+        let is_file = source.local_torrent_file().is_some();
         let engine = engine.clone();
         let src = source.clone();
         let task = sp.spawn(async move {
@@ -79,6 +83,8 @@ impl Dialogs {
             dir: s.download_dir.display().to_string(),
             wanted: Vec::new(),
             start: s.start_added_torrents,
+            is_file,
+            delete_file: s.delete_torrent_files,
             opened: Instant::now(),
         });
     }
@@ -246,6 +252,7 @@ fn add_dialogs(app: &mut App, ctx: &egui::Context) {
                                 AddOptions {
                                     download_dir: Some(PathBuf::from(&d.dir)),
                                     paused: Some(!d.start),
+                                    delete_torrent_file: Some(d.delete_file),
                                     ..Default::default()
                                 },
                             ));
@@ -328,6 +335,9 @@ fn add_dialogs(app: &mut App, ctx: &egui::Context) {
                             });
                     });
                     ui.checkbox(&mut d.start, "Start when added");
+                    if d.is_file {
+                        ui.checkbox(&mut d.delete_file, "Delete the .torrent file after adding");
+                    }
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let any = d.wanted.iter().any(|w| *w);
@@ -341,13 +351,21 @@ fn add_dialogs(app: &mut App, ctx: &egui::Context) {
                                 .map(|(i, _)| i)
                                 .collect();
                             let all = only.len() == d.wanted.len();
+                            // A local file is added by its path, so the engine
+                            // can delete it once the add succeeded.
+                            let source = if d.is_file {
+                                d.source.clone()
+                            } else {
+                                Source::Bytes(p.torrent_bytes.clone())
+                            };
                             confirm.push((
-                                Source::Bytes(p.torrent_bytes.clone()),
+                                source,
                                 AddOptions {
                                     download_dir: Some(PathBuf::from(d.dir.trim())),
                                     only_files: (!all).then_some(only),
                                     paused: Some(!d.start),
                                     initial_peers: p.seen_peers.clone(),
+                                    delete_torrent_file: Some(d.delete_file),
                                 },
                             ));
                             close.push(d.id);

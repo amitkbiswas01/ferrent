@@ -194,6 +194,19 @@ impl Source {
         }
     }
 
+    /// The local .torrent file this source points to, if it is one.
+    pub fn local_torrent_file(&self) -> Option<PathBuf> {
+        let Source::Uri(u) = self else {
+            return None;
+        };
+        let u = u.trim();
+        let path = Path::new(u.strip_prefix("file://").unwrap_or(u));
+        let is_torrent = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("torrent"));
+        (path.is_absolute() && is_torrent).then(|| path.to_path_buf())
+    }
+
     fn is_magnet(&self) -> bool {
         matches!(self, Source::Uri(u) if u.starts_with("magnet:") || (u.len() == 40 && u.chars().all(|c| c.is_ascii_hexdigit())))
     }
@@ -208,6 +221,10 @@ pub struct AddOptions {
     /// Start paused; follows the "start added torrents" setting when `None`.
     pub paused: Option<bool>,
     pub initial_peers: Vec<SocketAddr>,
+    /// Delete the .torrent file once the torrent is added; follows the
+    /// "delete .torrent files" setting when `None`. Only applies when the
+    /// source is a local file path.
+    pub delete_torrent_file: Option<bool>,
 }
 
 /// What the "add torrent" dialog shows before the torrent is added.
@@ -769,6 +786,10 @@ impl Engine {
             .clone()
             .unwrap_or_else(|| settings.download_dir.clone());
         let paused = opts.paused.unwrap_or(!settings.start_added_torrents);
+        let delete_file = source.local_torrent_file().filter(|_| {
+            opts.delete_torrent_file
+                .unwrap_or(settings.delete_torrent_files)
+        });
 
         // Read the file list first: it decides the sub-folder (librqbit only
         // picks one itself for its default folder) and lets us refuse unsafe
@@ -835,6 +856,17 @@ impl Engine {
             };
         }
         self.save_extras();
+        // Only now that the torrent is in the session (which keeps its own
+        // copy) is the original file no longer needed.
+        if let Some(path) = delete_file {
+            match std::fs::remove_file(&path) {
+                Ok(()) => info!(?path, "deleted torrent file"),
+                Err(e) => self.push_message(format!(
+                    "Added, but could not delete {}: {e}",
+                    path.display()
+                )),
+            }
+        }
         if settings.notify_on_add {
             notify("Torrent added", &handle.name().unwrap_or_default());
         }
@@ -1319,15 +1351,23 @@ impl Engine {
         }
     }
 
-    /// Add new .torrent files from the watch folder, then rename them to *.added.
+    /// Add new .torrent files from the watch folder, then rename them to
+    /// *.added, or delete them when the "delete .torrent files" setting is on.
     fn scan_watch_dir(self: &Arc<Self>) {
-        let (enabled, dir) = {
+        let (enabled, dir, delete) = {
             let s = self.settings.read().unwrap();
-            (s.watch_dir_enabled, s.watch_dir.clone())
+            (
+                s.watch_dir_enabled,
+                s.watch_dir.clone(),
+                s.delete_torrent_files,
+            )
         };
         if !enabled {
             return;
         }
+        // Forget files that are gone, so a new file with the same name is
+        // picked up. A file that failed to add stays and is not retried.
+        self.watch_seen.lock().unwrap().retain(|p| p.exists());
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return;
         };
@@ -1340,6 +1380,19 @@ impl Engine {
                 continue;
             }
             if !self.watch_seen.lock().unwrap().insert(path.clone()) {
+                continue;
+            }
+            // Add by path so the engine deletes the file only once the add
+            // succeeded; a file that fails to add is left alone.
+            if delete && let Some(p) = path.to_str() {
+                info!(?path, "adding torrent from watch folder");
+                self.add_in_background(
+                    Source::Uri(p.to_owned()),
+                    AddOptions {
+                        delete_torrent_file: Some(true),
+                        ..Default::default()
+                    },
+                );
                 continue;
             }
             match std::fs::read(&path) {
@@ -1564,6 +1617,27 @@ mod tests {
             seen_peers: Vec::new(),
             already_added: false,
         }
+    }
+
+    #[test]
+    fn finds_local_torrent_files() {
+        let file = |u: &str| Source::Uri(u.into()).local_torrent_file();
+        assert_eq!(
+            file("/home/me/a.torrent"),
+            Some("/home/me/a.torrent".into())
+        );
+        assert_eq!(
+            file(" file:///tmp/B.TORRENT "),
+            Some("/tmp/B.TORRENT".into())
+        );
+        assert_eq!(file("a.torrent"), None);
+        assert_eq!(file("/home/me/notes.txt"), None);
+        assert_eq!(file("https://example.org/a.torrent"), None);
+        assert_eq!(
+            file("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"),
+            None
+        );
+        assert_eq!(Source::Bytes(vec![1]).local_torrent_file(), None);
     }
 
     #[test]

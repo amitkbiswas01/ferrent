@@ -16,7 +16,7 @@ Linux desktop already has.
 | Area | What you get |
 |---|---|
 | Adding | `.torrent` files, magnet links, http(s) URLs, bare info hashes; drag and drop; paste with Ctrl+V |
-| Add dialog | Choose the download folder and which files to fetch before anything is written |
+| Add dialog | Choose the download folder and which files to fetch before anything is written; optionally delete the `.torrent` file once added |
 | Peer discovery | Trackers (HTTP and UDP), DHT, PEX, local peer discovery (LAN) |
 | Transport | TCP and µTP; UPnP port forwarding |
 | Control | Start, stop, "start now" (skip the queue), verify local data, remove (optionally delete files) |
@@ -24,7 +24,7 @@ Linux desktop already has.
 | Queue | Limit how many torrents download at once; reorder the queue |
 | Seeding | Stop at a ratio (global or per torrent), or after N idle minutes |
 | Speed | Download/upload limits, alternative "turtle" limits, turtle schedule by time and weekday |
-| Automation | Watch folder: new `.torrent` files are added and renamed `*.torrent.added` |
+| Automation | Watch folder: new `.torrent` files are added, then renamed `*.torrent.added` (or deleted, if you choose) |
 | Create | Make `.torrent` files from a file or folder, and start seeding at once |
 | Details | General info, per-file progress, peers, trackers, copy magnet link |
 | Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |

@@ -98,8 +98,14 @@ impl Client {
     }
 
     /// Add magnet links, URLs, or local .torrent paths. Local files are uploaded
-    /// as bytes, so the running instance never reads paths given here.
-    pub async fn add(&self, items: &[String], paused: Option<bool>) -> anyhow::Result<()> {
+    /// as bytes, so the running instance never reads paths given here. With
+    /// `delete_files`, each uploaded .torrent file is deleted once it is added.
+    pub async fn add(
+        &self,
+        items: &[String],
+        paused: Option<bool>,
+        delete_files: bool,
+    ) -> anyhow::Result<()> {
         let mut uris = Vec::new();
         for item in items {
             let path = std::path::Path::new(item.strip_prefix("file://").unwrap_or(item));
@@ -117,6 +123,15 @@ impl Client {
                 )
                 .await
                 .with_context(|| format!("error adding {}", path.display()))?;
+                let is_torrent = path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("torrent"));
+                if delete_files
+                    && is_torrent
+                    && let Err(e) = std::fs::remove_file(path)
+                {
+                    eprintln!("Added, but could not delete {}: {e}", path.display());
+                }
             } else {
                 uris.push(item.clone());
             }

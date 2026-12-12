@@ -228,7 +228,12 @@ async fn run_remote(cmd: Command, settings: &Settings) -> anyhow::Result<()> {
     let c = Client::new(settings)?;
     match cmd {
         Command::Add { items, paused } => {
-            c.add(&items, paused.then_some(true)).await?;
+            c.add(
+                &items,
+                paused.then_some(true),
+                settings.delete_torrent_files,
+            )
+            .await?;
             println!("Added {} item(s).", items.len());
         }
         Command::List => print_list(&c.get("/api/torrents").await?),
