@@ -9,7 +9,6 @@ readme = "README.md"
 keywords = ["bittorrent", "torrent", "magnet", "p2p", "gui"]
 categories = ["network-programming", "command-line-utilities", "gui"]
 exclude = ["/.github", "/docs"]
-homepage = "https://github.com/amitkbiswas01/ferrent"
 repository = "https://github.com/amitkbiswas01/ferrent"
 
 [dependencies]
