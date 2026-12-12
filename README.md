@@ -56,7 +56,7 @@ told about new releases at startup, turn on **Preferences → Desktop → Check 
 updates when Ferrent starts**; it is off by default, since it contacts
 github.com.
 
-In-app updates work for the `.deb` package, in versions after 0.1.0. Other copies
+In-app updates work for the `.deb` package, from version 0.2.0 on. Other copies
 show the release page instead; update those the way you installed them.
 
 ### From source
@@ -246,11 +246,13 @@ cargo deb
 ```
 
 The package lands in `target/debian/`. To publish a release, set the version
-in `Cargo.toml`, commit, then push a matching tag; the release workflow builds
-`.deb` and `.tar.gz` files for x86_64 and arm64 and attaches them:
+in `Cargo.toml`, add a `## <version>` section to [CHANGELOG.md](CHANGELOG.md)
+(it becomes the release notes the updater shows), commit, then push a
+matching tag. The release workflow builds `.deb` and `.tar.gz` files for
+x86_64 and arm64 and attaches them:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
 Releases must be signed, or the workflow stops. The private key lives in the
