@@ -292,15 +292,3 @@ pub enum Fill {
     Idle,
     Track,
 }
-
-/// Grayscale copy of an RGBA image, for the in-app logo.
-pub fn grayscale(rgba: &[u8]) -> Vec<u8> {
-    rgba.as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|px| {
-            let l = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) as u8;
-            [l, l, l, px[3]]
-        })
-        .collect()
-}

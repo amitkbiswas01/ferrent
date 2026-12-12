@@ -3,6 +3,11 @@
 Each release's section here becomes its release notes on GitHub, which the
 in-app updater shows before installing.
 
+## 0.2.1
+
+- The app icon is now black and white, to match the new look. Your dock or
+  app menu may show the old icon until you log out and back in.
+
 ## 0.2.0
 
 - New look: black and white, with light and dark themes. Ferrent follows your

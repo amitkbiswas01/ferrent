@@ -293,7 +293,7 @@ impl App {
             .map(|icon| {
                 let image = egui::ColorImage::from_rgba_unmultiplied(
                     [icon.width as usize, icon.height as usize],
-                    &theme::grayscale(&icon.rgba),
+                    &icon.rgba,
                 );
                 cc.egui_ctx
                     .load_texture("logo", image, egui::TextureOptions::LINEAR)
