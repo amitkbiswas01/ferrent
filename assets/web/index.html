@@ -11,29 +11,37 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="/icon.svg" alt="" width="26" height="26"><span>Ferrent</span></div>
-  <form class="add" id="addForm" autocomplete="off">
-    <input type="text" id="uri" placeholder="Paste a magnet link or .torrent URL" aria-label="Magnet link or URL">
-    <button class="primary" type="submit">Add</button>
-    <button type="button" id="uploadBtn" title="Upload .torrent files">Upload…</button>
-    <input type="file" id="file" accept=".torrent,application/x-bittorrent" multiple hidden>
-  </form>
-  <div class="speeds" id="speeds" aria-live="off"></div>
-  <button type="button" id="alt" class="toggle" title="Alternative (turtle) speed limits" aria-pressed="false">🐢 Turtle</button>
+  <div class="wrap">
+    <div class="brand"><img src="/icon.svg" alt="" width="24" height="24"><span>Ferrent</span></div>
+    <form class="add" id="addForm" autocomplete="off">
+      <input type="text" id="uri" placeholder="Paste a magnet link or .torrent URL" aria-label="Magnet link or URL">
+      <button class="primary" type="submit">Add</button>
+      <button type="button" id="uploadBtn" title="Add .torrent files from this computer">Upload…</button>
+      <input type="file" id="file" accept=".torrent,application/x-bittorrent" multiple hidden>
+    </form>
+    <div class="speeds">
+      <span id="speeds" aria-live="off"></span>
+      <button type="button" id="alt" class="toggle" title="Alternative (turtle) speed limits" aria-pressed="false"><span class="mono" aria-hidden="true">🐢</span> Turtle</button>
+    </div>
+  </div>
 </header>
 
 <nav class="bar">
-  <div class="filters" id="filters" role="tablist"></div>
-  <input type="search" id="search" placeholder="Search  ( / )" aria-label="Search torrents">
-  <div class="bulk">
-    <button type="button" id="startAll">Start all</button>
-    <button type="button" id="stopAll">Stop all</button>
+  <div class="wrap">
+    <div class="filters" id="filters" role="tablist"></div>
+    <input type="search" id="search" placeholder="Search  ( / )" aria-label="Search torrents">
+    <div class="tools">
+      <button type="button" id="startAll">Start all</button>
+      <button type="button" id="stopAll">Stop all</button>
+      <button type="button" id="theme" title="Theme: follow the system">◐ Auto</button>
+    </div>
   </div>
 </nav>
 
-<div class="banner" id="banner" hidden></div>
-
-<main id="list" aria-live="polite"></main>
+<main class="wrap">
+  <div class="banner" id="banner" role="alert" hidden></div>
+  <div id="list" aria-live="polite"></div>
+</main>
 
 <dialog id="removeDlg">
   <form method="dialog">

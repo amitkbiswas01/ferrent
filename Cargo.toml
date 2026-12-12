@@ -33,6 +33,9 @@ egui_extras = { version = "0.38", default-features = false }
 egui = { version = "0.38", default-features = false, features = ["monochrome_emoji_fonts"] }
 rfd = "0.18"
 notify-rust = "4"
+# Reads the desktop's light/dark preference from the settings portal.
+# Already built for notify-rust.
+zbus = { version = "6", default-features = false, features = ["default-rt"] }
 
 # Web UI / local control API and CLI client.
 axum = "0.8"

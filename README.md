@@ -29,6 +29,7 @@ Linux desktop already has.
 | Details | General info, per-file progress, peers, trackers, copy magnet link |
 | Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |
 | Remote | Web UI and JSON API (optional password), `ferrent` CLI commands |
+| Look | Black and white, light or dark: follows your desktop's setting, or pick one with the theme button. In the list, the line under each torrent is its progress bar |
 
 ## Install
 
@@ -91,6 +92,10 @@ ferrent
 - Add `.torrent` files with **Open** (Ctrl+O) or by dropping them on the window.
 - Add magnet links with **Magnet** (Ctrl+U), or copy one and press Ctrl+V.
 - Right-click a torrent for more actions. Select one to see its details.
+- The line under each torrent fills as it downloads: solid while it is
+  working, gray once it is done or waiting.
+- Switch between light and dark with the button left of ⚙. "Match system"
+  follows your desktop's light/dark setting.
 - Settings are under ⚙ (Preferences).
 
 If Ferrent is already running, `ferrent some.torrent` hands the file to the open
@@ -103,7 +108,8 @@ ferrent daemon
 ```
 
 Then open <http://127.0.0.1:9095/>. The desktop app serves the same web UI
-while it runs.
+while it runs. It follows your browser's light/dark setting; the theme button
+(Auto, Light, Dark) overrides that in this browser.
 
 ![Ferrent web UI](docs/screenshot-web.jpg)
 

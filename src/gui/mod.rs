@@ -6,6 +6,7 @@
 mod details;
 mod dialogs;
 mod prefs;
+mod theme;
 mod updater;
 
 use std::collections::BTreeSet;
@@ -234,6 +235,8 @@ struct UiState {
     filter: Filter,
     sort: SortKey,
     sort_asc: bool,
+    #[serde(default)]
+    theme: theme::Choice,
 }
 
 struct Toast {
@@ -275,6 +278,7 @@ pub struct App {
     toasts: Vec<Toast>,
     logo: Option<egui::TextureHandle>,
     updater: updater::Updater,
+    theme: theme::ThemeState,
 }
 
 impl App {
@@ -284,27 +288,12 @@ impl App {
         rt: tokio::runtime::Handle,
         initial: Vec<Source>,
     ) -> Self {
-        cc.egui_ctx.all_styles_mut(|style| {
-            style.spacing.item_spacing = egui::vec2(8.0, 5.0);
-            style.spacing.button_padding = egui::vec2(8.0, 4.0);
-            // Ferrent's rust-orange accent instead of egui's blue.
-            let v = &mut style.visuals;
-            if v.dark_mode {
-                v.selection.bg_fill = Color32::from_rgb(140, 62, 24);
-                v.selection.stroke.color = Color32::from_rgb(255, 236, 224);
-                v.hyperlink_color = Color32::from_rgb(240, 138, 80);
-            } else {
-                v.selection.bg_fill = Color32::from_rgb(246, 205, 180);
-                v.selection.stroke.color = Color32::from_rgb(90, 32, 8);
-                v.hyperlink_color = Color32::from_rgb(176, 72, 24);
-            }
-        });
         let logo = eframe::icon_data::from_png_bytes(ICON_PNG)
             .ok()
             .map(|icon| {
                 let image = egui::ColorImage::from_rgba_unmultiplied(
                     [icon.width as usize, icon.height as usize],
-                    &icon.rgba,
+                    &theme::grayscale(&icon.rgba),
                 );
                 cc.egui_ctx
                     .load_texture("logo", image, egui::TextureOptions::LINEAR)
@@ -312,6 +301,11 @@ impl App {
         let state: Option<UiState> = cc
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY));
+        let theme = theme::ThemeState::new(
+            &cc.egui_ctx,
+            &rt,
+            state.as_ref().map(|s| s.theme).unwrap_or_default(),
+        );
         let (tx, rx) = channel();
         let mut app = Self {
             engine,
@@ -336,6 +330,7 @@ impl App {
             toasts: Vec::new(),
             logo,
             updater: Default::default(),
+            theme,
         };
         if app.engine.settings().check_for_updates {
             app.updater.check(&app.sp, false);
@@ -770,6 +765,17 @@ impl App {
                 if ui.button("⚙").on_hover_text("Preferences").clicked() {
                     self.prefs = Some(prefs::PrefsState::new(self.engine.settings()));
                 }
+                ui.menu_button(self.theme.choice.icon(), |ui| {
+                    for c in theme::Choice::ALL {
+                        let label = format!("{}  {}", c.icon(), c.label());
+                        if ui.selectable_label(self.theme.choice == c, label).clicked() {
+                            self.theme.choice = c;
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Theme");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.search)
                         .hint_text("🔍 Filter by name")
@@ -894,7 +900,7 @@ impl App {
         let mut table = TableBuilder::new(ui)
             // A new id when columns hide or show, so saved widths stay matched.
             .id_salt(("torrents", cols.len()))
-            .striped(true)
+            .striped(false)
             .resizable(true)
             .sense(egui::Sense::click())
             .cell_layout(egui::Layout::left_to_right(egui::Align::Center));
@@ -941,15 +947,21 @@ impl App {
                 }
             })
             .body(|body| {
-                body.rows(24.0, visible.len(), |mut row| {
+                body.rows(30.0, visible.len(), |mut row| {
                     let i = row.index();
                     let r = &visible[i];
                     row.set_selected(selected.contains(&r.info_hash));
+                    // The visible part of the row, for painting its rule.
+                    let mut clip = egui::Rect::NOTHING;
                     for &key in &cols {
-                        row.col(|ui| draw_cell(ui, key, r));
+                        row.col(|ui| {
+                            clip = clip.union(ui.clip_rect());
+                            draw_cell(ui, key, r);
+                        });
                     }
 
                     let resp = row.response();
+                    progress_rule(&resp, clip, r);
                     if resp.clicked() {
                         clicked = Some((i, mods));
                     }
@@ -1104,6 +1116,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.theme.update(&ctx);
         self.process_messages();
         self.poll_engine(&ctx);
         self.handle_input(&ctx);
@@ -1145,6 +1158,7 @@ impl eframe::App for App {
                 filter: self.filter,
                 sort: self.sort,
                 sort_asc: self.sort_asc,
+                theme: self.theme.choice,
             },
         );
     }
@@ -1169,7 +1183,7 @@ fn column_width(key: SortKey) -> (f32, f32) {
         SortKey::Queue => (30.0, 30.0),
         SortKey::Name => (180.0, 120.0),
         SortKey::Size => (70.0, 50.0),
-        SortKey::Progress => (104.0, 60.0),
+        SortKey::Progress => (64.0, 48.0),
         SortKey::Status => (96.0, 60.0),
         SortKey::Down => (76.0, 40.0),
         SortKey::Up => (76.0, 40.0),
@@ -1231,18 +1245,17 @@ fn draw_cell(ui: &mut egui::Ui, key: SortKey, r: &TorrentRow) {
             );
         }
         SortKey::Progress => {
-            let color = status_color(r.status, ui.visuals());
-            ui.add(
-                egui::ProgressBar::new(r.progress as f32)
-                    .fill(color)
-                    .desired_height(15.0)
-                    .text(RichText::new(format::percent(r.progress)).size(11.5)),
-            );
+            // The bar itself is the row's bottom rule (see `progress_rule`).
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if r.id.is_some() {
+                    ui.label(RichText::new(format::percent(r.progress)).strong());
+                }
+            });
         }
         SortKey::Status => {
             let mut t = RichText::new(r.status.label());
-            if r.status == Status::Error {
-                t = t.color(ui.visuals().error_fg_color);
+            if matches!(r.status, Status::Downloading | Status::Error) {
+                t = t.strong();
             }
             cell(ui, t);
         }
@@ -1279,13 +1292,33 @@ fn draw_cell(ui: &mut egui::Ui, key: SortKey, r: &TorrentRow) {
     }
 }
 
-fn status_color(s: Status, visuals: &egui::Visuals) -> Color32 {
-    match s {
-        Status::Downloading => Color32::from_rgb(226, 106, 44),
-        Status::Seeding => Color32::from_rgb(46, 157, 88),
-        Status::Checking | Status::Metadata => Color32::from_rgb(70, 130, 210),
-        Status::Error => visuals.error_fg_color,
-        Status::Queued | Status::Stopped | Status::Finished => Color32::from_gray(140),
+/// Each row's bottom rule is its progress bar: a full-width track that also
+/// separates rows, filled in ink while the torrent works, gray otherwise.
+fn progress_rule(resp: &egui::Response, clip: egui::Rect, r: &TorrentRow) {
+    use theme::Fill;
+    let dark = resp.ctx.theme() == egui::Theme::Dark;
+    let kind = match r.status {
+        Status::Downloading | Status::Error => Fill::Busy,
+        Status::Seeding | Status::Finished => Fill::Seeding,
+        Status::Checking | Status::Metadata => Fill::Checking,
+        Status::Queued | Status::Stopped => Fill::Idle,
+    };
+    let rect = resp.rect;
+    let painter = egui::Painter::new(resp.ctx.clone(), resp.layer_id, clip.intersect(rect));
+    let track = egui::Rect::from_min_max(
+        egui::pos2(rect.left(), rect.bottom() - 2.0),
+        rect.right_bottom(),
+    );
+    painter.rect_filled(track, 0.0, theme::progress_fill(Fill::Track, dark));
+    let p = if r.id.is_some() {
+        r.progress.clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    if p > 0.0 {
+        let mut fill = track;
+        fill.set_width(track.width() * p);
+        painter.rect_filled(fill, 0.0, theme::progress_fill(kind, dark));
     }
 }
 

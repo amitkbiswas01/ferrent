@@ -550,10 +550,7 @@ fn create_dialog(app: &mut App, ctx: &egui::Context) {
             match &c.result {
                 Some(Ok(magnet)) => {
                     ui.separator();
-                    ui.label(
-                        RichText::new("Torrent created.")
-                            .color(egui::Color32::from_rgb(46, 157, 88)),
-                    );
+                    ui.label(RichText::new("Torrent created.").strong());
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::Label::new(RichText::new(magnet).monospace().small()).truncate(),

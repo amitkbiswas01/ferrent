@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, RichText};
 use egui_extras::{Column, TableBuilder};
 
+use super::theme::{self, Fill};
 use super::{App, cell, open_external};
 use crate::engine::{RatioMode, TorrentDetails};
 use crate::format;
@@ -312,11 +313,14 @@ fn files(app: &mut App, ui: &mut egui::Ui, d: &TorrentDetails, id: usize) {
                     } else {
                         f.have as f64 / f.size as f64
                     };
-                    ui.add(
-                        egui::ProgressBar::new(p as f32)
-                            .desired_height(14.0)
-                            .text(RichText::new(format::percent(p)).size(11.0)),
-                    );
+                    let kind = if p >= 1.0 {
+                        Fill::Seeding
+                    } else if f.wanted {
+                        Fill::Busy
+                    } else {
+                        Fill::Idle
+                    };
+                    theme::meter(ui, p as f32, kind);
                 });
             });
         });

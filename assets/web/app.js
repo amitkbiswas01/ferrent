@@ -11,6 +11,38 @@ let rows = [];
 let filter = "all";
 let removing = null;
 
+// ---------- theme ----------
+// "auto" follows the system (prefers-color-scheme); the button cycles
+// auto, light, dark and remembers the choice in this browser.
+
+const THEMES = ["auto", "light", "dark"];
+const THEME_LABEL = { auto: "◐ Auto", light: "○ Light", dark: "● Dark" };
+const THEME_TITLE = {
+  auto: "Theme: follow the system",
+  light: "Theme: light",
+  dark: "Theme: dark",
+};
+
+function savedTheme() {
+  try {
+    const t = localStorage.getItem("ferrent-theme");
+    return THEMES.includes(t) ? t : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+let theme = savedTheme();
+
+function applyTheme() {
+  if (theme === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  const b = $("theme");
+  b.textContent = THEME_LABEL[theme];
+  b.title = THEME_TITLE[theme] + " (click to change)";
+}
+applyTheme();
+
 // ---------- formatting ----------
 
 function fmtSize(b) {
@@ -25,6 +57,7 @@ function fmtEta(s) {
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`;
 }
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const fmtRatio = (r) => (r == null ? "∞" : r.toFixed(2));
 const fmtPct = (p) => (p >= 1 ? "100%" : (Math.floor(p * 1000) / 10).toFixed(1) + "%");
 const fmtDate = (t) => (t ? new Date(t * 1000).toLocaleString() : "");
@@ -60,8 +93,10 @@ function btn(label, fn, opts = {}) {
 }
 
 const ICONS = {
-  play: "M4 2.5v11l9.5-5.5z",
-  pause: "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z",
+  play: "M4.5 2.8v10.4l8.6-5.2z",
+  pause: "M4 3h2.6v10H4zM9.4 3H12v10H9.4z",
+  more: "M3.6 5.6 8 10l4.4-4.4 1 1L8 12 2.6 6.6z",
+  remove: "M4.2 3.2 8 7l3.8-3.8 1 1L9 8l3.8 3.8-1 1L8 9l-3.8 3.8-1-1L7 8 3.2 4.2z",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -133,9 +168,10 @@ function updateFilters() {
   }
 }
 
-// ---------- torrent cards ----------
-// Cards are kept per torrent and updated in place, so a click is never lost
-// to a refresh that replaced the button under the pointer.
+// ---------- torrent rows ----------
+// Rows are kept per torrent and updated in place, so a click is never lost
+// to a refresh that replaced the button under the pointer. Each row ends in
+// its progress rule, which also separates it from the next row.
 
 const cards = new Map();
 
@@ -144,20 +180,27 @@ function makeCard() {
   const head = el("div", "head");
   c.name = el("div", "name");
   c.name.addEventListener("click", () => toggleDetails(c));
+  c.pct = el("div", "pct");
   c.acts = el("div", "acts");
   c.toggle = btn("", () => act([c.row.id], isStopped(c.row) ? "start" : "stop"), { cls: "icon" });
-  c.more = btn("Details", () => toggleDetails(c));
-  c.remove = btn("Remove", () => askRemove(c.row));
+  c.more = btn("", () => toggleDetails(c), { cls: "icon more", title: "Show details" });
+  c.more.append(icon("more"));
+  c.more.setAttribute("aria-expanded", "false");
+  c.remove = btn("", () => askRemove(c.row), { cls: "icon", title: "Remove" });
+  c.remove.append(icon("remove"));
   c.acts.append(c.toggle, c.more, c.remove);
   c.bar = el("div", "progress");
   c.fill = el("div");
   c.bar.append(c.fill);
+  c.bar.setAttribute("role", "progressbar");
+  c.bar.setAttribute("aria-valuemin", "0");
+  c.bar.setAttribute("aria-valuemax", "100");
   c.meta = el("div", "meta");
   c.err = el("div", "errtext");
-  head.append(c.name, c.acts, c.bar, c.meta, c.err);
+  head.append(c.name, c.pct, c.acts, c.meta, c.err);
   c.details = el("section", "details");
   c.details.hidden = true;
-  c.root.append(head, c.details);
+  c.root.append(head, c.bar, c.details);
   return c;
 }
 
@@ -174,14 +217,17 @@ function updateCard(c, r) {
   c.toggle.setAttribute("aria-label", c.toggle.title);
   c.bar.className = "progress " + r.status;
   c.fill.style.width = (r.progress * 100).toFixed(1) + "%";
+  c.bar.setAttribute("aria-valuenow", (r.progress * 100).toFixed(0));
+  c.bar.setAttribute("aria-label", `${r.name}: ${fmtPct(r.progress)}`);
+  c.pct.textContent = r.id == null ? "" : fmtPct(r.progress);
 
   const parts = [[LABELS[r.status] || r.status, "status " + r.status]];
-  parts.push([r.progress >= 1 ? fmtSize(r.total_bytes) : `${fmtPct(r.progress)} of ${fmtSize(r.total_bytes)}`]);
+  parts.push([r.progress >= 1 ? fmtSize(r.total_bytes) : `${fmtSize(r.have_bytes)} of ${fmtSize(r.total_bytes)}`]);
   if (r.down_bps) parts.push(["↓ " + fmtSpeed(r.down_bps)]);
   if (r.up_bps) parts.push(["↑ " + fmtSpeed(r.up_bps)]);
   if (r.eta_secs != null && r.status === "downloading") parts.push([fmtEta(r.eta_secs) + " left"]);
-  if (r.peers) parts.push([`${r.peers} peers (${r.seeds} seeds)`]);
-  if (r.status === "queued") parts.push([`queue #${r.queue_pos}`]);
+  if (r.peers) parts.push([`${plural(r.peers, "peer")}, ${plural(r.seeds, "seed")}`]);
+  if (r.status === "queued") parts.push([`#${r.queue_pos} in queue`]);
   parts.push(["ratio " + fmtRatio(r.ratio)]);
   c.meta.replaceChildren(...parts.map(([t, cls]) => el("span", cls, t)));
 
@@ -237,7 +283,9 @@ function toggleDetails(c) {
   if (c.row.id == null) return;
   c.details.hidden = !c.details.hidden;
   c.root.classList.toggle("open", !c.details.hidden);
-  c.more.textContent = c.details.hidden ? "Details" : "Hide";
+  c.more.title = c.details.hidden ? "Show details" : "Hide details";
+  c.more.setAttribute("aria-label", c.more.title);
+  c.more.setAttribute("aria-expanded", String(!c.details.hidden));
   if (!c.details.hidden) { c.built = false; loadDetails(c); }
 }
 
@@ -459,7 +507,11 @@ async function refresh() {
     const [s, t] = await Promise.all([api("/api/session"), api("/api/torrents")]);
     rows = t;
     const sp = $("speeds");
-    sp.replaceChildren("↓ ", el("b", null, fmtSpeed(s.down_bps)), "  ↑ ", el("b", null, fmtSpeed(s.up_bps)));
+    const down = el("span", null, "↓ "), up = el("span", null, "↑ ");
+    down.append(el("b", null, fmtSpeed(s.down_bps)));
+    up.append(el("b", null, fmtSpeed(s.up_bps)));
+    sp.replaceChildren(down, up);
+    sp.title = "Total download and upload speed";
     document.title = s.down_bps || s.up_bps
       ? `↓ ${fmtSpeed(s.down_bps)} ↑ ${fmtSpeed(s.up_bps)} · Ferrent`
       : "Ferrent";
@@ -488,6 +540,15 @@ function setup() {
   $("search").addEventListener("input", render);
   $("startAll").addEventListener("click", () => act("all", "start"));
   $("stopAll").addEventListener("click", () => act("all", "stop"));
+  $("theme").addEventListener("click", () => {
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    try {
+      localStorage.setItem("ferrent-theme", theme);
+    } catch {
+      // Storage blocked: the choice lasts until the page is reloaded.
+    }
+    applyTheme();
+  });
   $("alt").addEventListener("click", () => {
     const on = $("alt").getAttribute("aria-pressed") !== "true";
     api("/api/alt-speed", { enabled: on }).then(refresh).catch((e) => toast(e.message));
