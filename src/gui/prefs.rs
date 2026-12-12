@@ -13,7 +13,6 @@ enum Tab {
     Seeding,
     Speed,
     Network,
-    Remote,
     Desktop,
 }
 
@@ -62,7 +61,6 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     (Tab::Seeding, "Seeding"),
                     (Tab::Speed, "Speed"),
                     (Tab::Network, "Network"),
-                    (Tab::Remote, "Remote"),
                     (Tab::Desktop, "Desktop"),
                 ] {
                     ui.selectable_value(&mut p.tab, t, label);
@@ -191,52 +189,6 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new("Network settings take effect after restarting the app.")
-                            .color(ui.visuals().warn_fg_color),
-                    );
-                }
-                Tab::Remote => {
-                    ui.label(
-                        "The web UI and command-line tool talk to the app through this port.",
-                    );
-                    ui.horizontal(|ui| {
-                        ui.label("Port:");
-                        ui.add(egui::DragValue::new(&mut s.rpc_port).range(1024..=65535));
-                        let url = format!("http://127.0.0.1:{}/", s.rpc_port);
-                        if ui.link("Open web UI").clicked() {
-                            super::open_external(&url);
-                        }
-                    });
-                    ui.checkbox(&mut s.rpc_remote_access, "Allow access from other computers");
-                    egui::Grid::new("auth-grid").num_columns(2).show(ui, |ui| {
-                        ui.label("Username:");
-                        ui.add(egui::TextEdit::singleline(&mut s.rpc_username).desired_width(200.0));
-                        ui.end_row();
-                        ui.label("Password:");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut s.rpc_password)
-                                .password(true)
-                                .desired_width(200.0),
-                        );
-                        ui.end_row();
-                    });
-                    if s.rpc_remote_access && s.rpc_password.is_empty() {
-                        ui.label(
-                            RichText::new(
-                                "Set a password to allow access from other computers. Without one, the web UI stays local-only.",
-                            )
-                            .color(ui.visuals().error_fg_color),
-                        );
-                    }
-                    ui.label(
-                        RichText::new(
-                            "Without a password, only your own programs on this computer can connect. \
-                             The password is sent unencrypted (HTTP); allow remote access only on trusted networks.",
-                        )
-                        .weak()
-                        .small(),
-                    );
-                    ui.label(
-                        RichText::new("Port and remote-access changes take effect after restarting the app.")
                             .color(ui.visuals().warn_fg_color),
                     );
                 }

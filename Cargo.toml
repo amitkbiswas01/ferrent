@@ -3,7 +3,7 @@ name = "ferrent"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "BitTorrent client for Linux with a desktop GUI, web UI and CLI"
+description = "BitTorrent client for Linux with a desktop GUI and CLI"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["bittorrent", "torrent", "magnet", "p2p", "gui"]
@@ -24,7 +24,6 @@ clap = { version = "4", features = ["derive"] }
 dirs = "6"
 url = "2"
 chrono = "0.4"
-base64 = "0.22"
 
 # Desktop GUI: pure Rust, OpenGL via glow. X11/Wayland libraries are loaded at runtime.
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "clipboard", "persistence"] }
@@ -37,8 +36,9 @@ notify-rust = "4"
 # Already built for notify-rust.
 zbus = { version = "6", default-features = false, features = ["default-rt"] }
 
-# Web UI / local control API and CLI client.
-axum = "0.8"
+# Control socket: checks who connects.
+libc = "0.2"
+# Update checks and downloads.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 # Ed25519 check of downloaded updates. Already built for rustls and librqbit.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
@@ -53,8 +53,8 @@ extended-description = """\
 Ferrent is a BitTorrent client with the feature set of Transmission: magnet \
 links, DHT, PEX, local peer discovery, uTP, UPnP, a download queue, seed \
 limits, speed limits with a schedule, a watch folder and torrent creation. \
-It has a desktop window, a web UI for headless use (ferrent daemon) and a \
-command line."""
+It has a desktop window, a headless mode (ferrent daemon) and a command \
+line."""
 # libc etc. are found automatically. The desktop window loads OpenGL, X11 or
 # Wayland, and D-Bus at run time; the daemon and CLI run without them.
 depends = "$auto"

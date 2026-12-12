@@ -1,12 +1,10 @@
-mod client;
+mod control;
 mod desktop;
 mod engine;
 mod format;
 mod gui;
-mod localuser;
 mod settings;
 mod update;
-mod web;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,7 +13,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use tracing::{error, warn};
 
-use crate::client::Client;
+use crate::control::{Action, Client, Request};
 use crate::engine::{Engine, Source};
 use crate::settings::Settings;
 
@@ -23,7 +21,7 @@ use crate::settings::Settings;
 #[command(
     name = "ferrent",
     version,
-    about = "BitTorrent client with a desktop GUI, web UI and CLI",
+    about = "BitTorrent client with a desktop window and a command line",
     args_conflicts_with_subcommands = true
 )]
 struct Cli {
@@ -37,7 +35,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run without a window. Control it from the web UI or with the commands below.
+    /// Run without a window. Control it with the commands below.
     Daemon,
     /// Add .torrent files, magnet links or URLs to the running instance.
     Add {
@@ -148,7 +146,7 @@ fn run() -> anyhow::Result<()> {
             Ok(())
         }
         Some(Command::InstallDesktop) => desktop::install(),
-        Some(cmd) => rt.block_on(run_remote(cmd, &settings)),
+        Some(cmd) => rt.block_on(run_command(cmd)),
     }
 }
 
@@ -158,14 +156,11 @@ fn run_gui(
     settings: Settings,
     items: Vec<String>,
 ) -> anyhow::Result<()> {
-    let client = Client::new(&settings)?;
+    let client = Client::new()?;
     if rt.block_on(client.is_running()) {
         rt.block_on(async {
             if items.is_empty() {
-                client
-                    .post("/api/focus", serde_json::json!({}))
-                    .await
-                    .map(drop)
+                client.request(&Request::Focus).await.map(drop)
             } else {
                 client.forward_to_gui(&items).await
             }
@@ -174,7 +169,7 @@ fn run_gui(
     }
 
     let engine = rt.block_on(Engine::launch(settings))?;
-    spawn_web(&rt, &engine);
+    spawn_control(&rt, &engine);
     let initial: Vec<Source> = items.into_iter().map(Source::Uri).collect();
     let result = gui::run(engine.clone(), rt.handle().clone(), initial);
     rt.block_on(engine.shutdown());
@@ -184,29 +179,14 @@ fn run_gui(
 }
 
 async fn run_daemon(settings: Settings) -> anyhow::Result<()> {
-    let client = Client::new(&settings)?;
-    if client.is_running().await {
-        anyhow::bail!(
-            "another instance is already running on port {}",
-            settings.rpc_port
-        );
-    }
-    let engine = Engine::launch(settings.clone()).await?;
-    let web = tokio::spawn(web::serve(engine.clone()));
-    println!(
-        "Running. Web UI: http://127.0.0.1:{}/  (Ctrl+C to stop)",
-        settings.rpc_port
-    );
+    // Take the socket first: it also tells whether another instance runs.
+    let listener = control::listen().await?;
+    let engine = Engine::launch(settings).await?;
+    println!("Running. Control it with `ferrent list`, `ferrent add` and so on (Ctrl+C to stop).");
 
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
-        r = web => {
-            match r {
-                Ok(Err(e)) => error!("web server failed: {e:#}"),
-                Err(e) => error!("web server task failed: {e}"),
-                Ok(Ok(())) => {}
-            }
-        }
+        () = control::serve(engine.clone(), listener) => {}
         _ = tokio::signal::ctrl_c() => {}
         _ = sigterm.recv() => {}
     }
@@ -215,32 +195,31 @@ async fn run_daemon(settings: Settings) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn spawn_web(rt: &tokio::runtime::Runtime, engine: &Arc<Engine>) {
+fn spawn_control(rt: &tokio::runtime::Runtime, engine: &Arc<Engine>) {
     let engine = engine.clone();
     rt.spawn(async move {
-        if let Err(e) = web::serve(engine.clone()).await {
-            engine.push_message(format!(
-                "Web UI / remote control is off: {e:#}. Change the port in Preferences → Remote."
-            ));
+        match control::listen().await {
+            Ok(listener) => control::serve(engine, listener).await,
+            Err(e) => {
+                error!("control socket: {e:#}");
+                engine.push_message(format!(
+                    "The ferrent command and opening links in this window will not work: {e:#}"
+                ));
+            }
         }
     });
 }
 
-async fn run_remote(cmd: Command, settings: &Settings) -> anyhow::Result<()> {
-    let c = Client::new(settings)?;
+async fn run_command(cmd: Command) -> anyhow::Result<()> {
+    let c = Client::new()?;
     match cmd {
         Command::Add { items, paused } => {
-            c.add(
-                &items,
-                paused.then_some(true),
-                settings.delete_torrent_files,
-            )
-            .await?;
+            c.add(&items, paused.then_some(true)).await?;
             println!("Added {} item(s).", items.len());
         }
-        Command::List => print_list(&c.get("/api/torrents").await?),
+        Command::List => print_list(&c.request(&Request::List).await?),
         Command::Status => {
-            let s = c.get("/api/session").await?;
+            let s = c.request(&Request::Session).await?;
             let n = |k: &str| s.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
             println!(
                 "Down {}  Up {}  Torrents {} ({} active)  Alt speed {}  Port {}  DHT nodes {}",
@@ -258,20 +237,26 @@ async fn run_remote(cmd: Command, settings: &Settings) -> anyhow::Result<()> {
             );
         }
         Command::Start { ids, now } => {
-            c.action(&ids, if now { "start-now" } else { "start" })
+            c.action(&ids, if now { Action::StartNow } else { Action::Start })
                 .await?
         }
-        Command::Stop { ids } => c.action(&ids, "stop").await?,
+        Command::Stop { ids } => c.action(&ids, Action::Stop).await?,
         Command::Remove { ids, delete_data } => {
-            c.action(&ids, if delete_data { "remove-data" } else { "remove" })
-                .await?
-        }
-        Command::Verify { ids } => c.action(&ids, "verify").await?,
-        Command::AltSpeed { state } => {
-            c.post(
-                "/api/alt-speed",
-                serde_json::json!({ "enabled": state == "on" }),
+            c.action(
+                &ids,
+                if delete_data {
+                    Action::RemoveData
+                } else {
+                    Action::Remove
+                },
             )
+            .await?
+        }
+        Command::Verify { ids } => c.action(&ids, Action::Verify).await?,
+        Command::AltSpeed { state } => {
+            c.request(&Request::AltSpeed {
+                enabled: state == "on",
+            })
             .await?;
         }
         Command::Daemon | Command::Create { .. } | Command::InstallDesktop => unreachable!(),

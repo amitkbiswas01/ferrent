@@ -11,11 +11,10 @@ tested. You should get a first reply within a week.
 
 ## Scope
 
-Ferrent is a desktop and home-server BitTorrent client. These are in scope:
+Ferrent is a desktop BitTorrent client for Linux. These are in scope:
 
-- The local control API and web UI (`src/web.rs`, `assets/web/`): access
-  without the password, access by other users on the same computer, CSRF,
-  DNS rebinding, script injection through torrent or file names.
+- The control socket (`src/control.rs`): access by other users on the same
+  computer, or any way to reach it from the network or a web page.
 - Handling of untrusted torrents, magnet links and peer data in this project's
   code: files written outside the download folder, crashes, escape sequences.
 - The CLI and desktop integration (`ferrent install-desktop`).
@@ -28,5 +27,5 @@ to tell us too.
 
 ## Design notes
 
-See "Security" in the [README](README.md#security) for what the web UI and
-control API protect against, and what they do not.
+See "Security" in the [README](README.md#security) for what the control socket
+protects against, and what they do not.

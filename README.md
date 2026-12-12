@@ -1,8 +1,8 @@
 # Ferrent
 
 A BitTorrent client for Linux, written in Rust, with the feature set of
-Transmission. One program, three ways to use it: a desktop window, a web UI,
-and a command line.
+Transmission. One program: a desktop window, plus a command line that also
+runs without a window.
 
 ![Ferrent desktop window](docs/screenshot-desktop.png)
 
@@ -28,7 +28,7 @@ Linux desktop already has.
 | Create | Make `.torrent` files from a file or folder, and start seeding at once |
 | Details | General info, per-file progress, peers, trackers, copy magnet link |
 | Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |
-| Remote | Web UI and JSON API (optional password), `ferrent` CLI commands |
+| Command line | `ferrent` commands control the running app or a windowless daemon; nothing listens on the network |
 | Look | Black and white, light or dark: follows your desktop's setting, or pick one with the theme button. In the list, the line under each torrent is its progress bar |
 
 ## Install
@@ -101,24 +101,14 @@ ferrent
 If Ferrent is already running, `ferrent some.torrent` hands the file to the open
 window instead of starting a second copy.
 
-### Web UI and headless use (server, NAS)
+### Without a window
 
 ```bash
 ferrent daemon
 ```
 
-Then open <http://127.0.0.1:9095/>. The desktop app serves the same web UI
-while it runs. It follows your browser's light/dark setting; the theme button
-(Auto, Light, Dark) overrides that in this browser.
-
-![Ferrent web UI](docs/screenshot-web.jpg)
-
-To reach it from other computers, set a username and password and turn on
-**Allow access from other computers** in Preferences → Remote (or in the
-settings file, below), then restart. Without a password, remote access stays
-off.
-
-To run it as a user service:
+This runs Ferrent with no window. Control it with the commands below, for
+example over SSH on a server. To run it as a user service:
 
 ```ini
 # ~/.config/systemd/user/ferrent.service
@@ -170,34 +160,29 @@ Run `ferrent --help` or `ferrent <command> --help` for all options.
 | `~/.local/share/ferrent/torrents.json` | Queue order, ratios, dates, per-torrent seed rules |
 | `~/.local/share/ferrent/update/` | A downloaded update, until it is installed |
 
-Network settings (port, µTP, UPnP, DHT, LSD, peer limit, blocklist) and the
-remote access settings apply after a restart.
+Network settings (port, µTP, UPnP, DHT, LSD, peer limit, blocklist) apply after
+a restart. While Ferrent runs, `$XDG_RUNTIME_DIR/ferrent/control.sock` is the
+socket the `ferrent` commands use.
 
 ## Security
 
-The control API and web UI are the parts other programs can reach. They are
-protected as follows:
+The control socket is the one part other programs on your computer can reach.
+It is protected as follows:
 
-- **Local by default.** The API listens on 127.0.0.1 only. It listens on the
-  network only when remote access is on and a password is set.
-- **Same user only.** Without a password, only programs of the same Linux user
-  may connect; Ferrent checks the owner of each connection in `/proc/net/tcp`.
-  The CLI does the same check the other way: it never sends commands or the
-  password to a program of another user that took the port first.
-- **Password.** With a password, every request needs HTTP basic auth. After 5
-  wrong passwords, an address has to wait a minute.
-- **Browsers.** Every state-changing request needs an `X-Requested-By` header,
-  so other websites open in your browser cannot drive the API (CSRF). In local
-  mode, requests with a non-loopback `Host` header are refused (DNS rebinding).
-  Pages are served with a strict Content-Security-Policy and may not be framed.
-- **Untrusted names.** Torrent and file names come from strangers. The web UI
-  only ever inserts them as text; the CLI strips control characters; desktop
-  notifications escape markup. Torrents whose top-level name starts with a dot
-  are refused, so a torrent cannot replace `~/.bashrc` or files in `~/.config`
-  when the download folder is your home folder. For the same reason, a torrent
+- **No network port.** The `ferrent` command and a second launch of the app
+  talk to the running instance over a Unix socket,
+  `$XDG_RUNTIME_DIR/ferrent/control.sock`. Other computers and web pages in
+  your browser cannot reach it.
+- **Same user only.** The socket's folder is readable only by you, and Ferrent
+  refuses to use it otherwise. The server also checks each connection's user
+  and drops connections from anyone else.
+- **Untrusted names.** Torrent and file names come from strangers. The CLI
+  strips control characters and desktop notifications escape markup. Torrents
+  whose top-level name starts with a dot are refused, so a torrent cannot
+  replace `~/.bashrc` or files in `~/.config` when the download folder is your
+  home folder. For the same reason, a torrent
   named `bin` is refused when downloading straight into your home folder.
-- **Files.** `settings.json` (which may hold the password) is readable only by
-  you.
+- **Files.** `settings.json` and the torrent list are readable only by you.
 - **Updates.** Every release file is signed with an Ed25519 key that only the
   release workflow can use. The public key is built into Ferrent, which
   installs a downloaded update only if its signature matches. A changed or
@@ -205,26 +190,20 @@ protected as follows:
   github.com only when you check for updates, or at startup if you turned that
   on.
 
-Remote access uses HTTP, not HTTPS, so the password crosses the network
-unencrypted. Use it on trusted networks, or put Ferrent behind a reverse proxy
-with TLS.
-
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## How it is built
 
 ```
 src/
-  main.rs       Command line; starts the GUI, the daemon, or a remote command
+  main.rs       Command line; starts the GUI, the daemon, or a CLI command
   engine.rs     Wraps a librqbit session: queue, seed limits, schedule, watch folder, stats
   settings.rs   Settings and XDG paths
-  web.rs        axum server: JSON API, embedded web UI, access checks
-  localuser.rs  Which user owns a local TCP connection (/proc/net/tcp)
-  client.rs     HTTP client for the CLI and the single-instance hand-off
+  control.rs    Unix-socket control channel: server, and the client the CLI
+                and the single-instance hand-off use
   desktop.rs    .desktop entry, icon, magnet/MIME registration
   gui/          egui desktop app: main window, details panel, dialogs, preferences
 assets/
-  web/          Web UI (plain HTML, CSS and JavaScript; no build step)
   icon.svg      App icon (icon.png is the same icon for the window)
   ferrent.desktop  Menu entry (packaged as is; install-desktop adapts it)
 ```
@@ -297,8 +276,8 @@ RUST_LOG=ferrent=debug,librqbit=info cargo run
 ```
 
 To try two instances on one computer (one seeding, one downloading), give each
-its own folders and ports with `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and a
-`settings.json` that sets `download_dir`, `rpc_port` and `peer_port`. They find
+its own folders with `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_RUNTIME_DIR`,
+and a `settings.json` that sets `download_dir` and `peer_port`. They find
 each other through local peer discovery.
 
 ## License

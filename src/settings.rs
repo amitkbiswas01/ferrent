@@ -8,9 +8,6 @@ use serde::{Deserialize, Serialize};
 pub const APP_ID: &str = "ferrent";
 pub const APP_NAME: &str = "Ferrent";
 
-/// Default port for the local control API / web UI.
-pub const DEFAULT_RPC_PORT: u16 = 9095;
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -65,13 +62,6 @@ pub struct Settings {
     pub blocklist_enabled: bool,
     pub blocklist_url: String,
 
-    // --- Remote control / web UI ---
-    pub rpc_port: u16,
-    /// Listen on all interfaces instead of only 127.0.0.1.
-    pub rpc_remote_access: bool,
-    pub rpc_username: String,
-    pub rpc_password: String,
-
     // --- Desktop ---
     pub notify_on_complete: bool,
     pub notify_on_add: bool,
@@ -120,11 +110,6 @@ impl Default for Settings {
             blocklist_enabled: false,
             blocklist_url: String::new(),
 
-            rpc_port: DEFAULT_RPC_PORT,
-            rpc_remote_access: false,
-            rpc_username: String::new(),
-            rpc_password: String::new(),
-
             notify_on_complete: true,
             notify_on_add: false,
             check_for_updates: false,
@@ -143,8 +128,6 @@ impl Settings {
             || self.peer_limit_per_torrent != other.peer_limit_per_torrent
             || self.blocklist_enabled != other.blocklist_enabled
             || self.blocklist_url != other.blocklist_url
-            || self.rpc_port != other.rpc_port
-            || self.rpc_remote_access != other.rpc_remote_access
     }
 
     pub fn load() -> anyhow::Result<Self> {
@@ -191,8 +174,8 @@ pub fn create_private_dir(path: &Path) -> anyhow::Result<()> {
 
 /// Write JSON to a temp file and rename, so a crash never leaves a half-written file.
 ///
-/// Files are readable only by the owner (they may hold the web UI password),
-/// and a new parent folder is created likewise.
+/// Files are readable only by the owner (they hold folder paths and the
+/// torrent list), and a new parent folder is created likewise.
 pub fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> anyhow::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;

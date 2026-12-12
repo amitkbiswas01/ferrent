@@ -742,13 +742,6 @@ impl App {
                         self.prefs = Some(prefs::PrefsState::new(self.engine.settings()));
                         ui.close();
                     }
-                    if ui.button("Open web UI").clicked() {
-                        open_external(&format!(
-                            "http://127.0.0.1:{}/",
-                            self.engine.settings().rpc_port
-                        ));
-                        ui.close();
-                    }
                     ui.separator();
                     if ui.button("Check for updates…").clicked() {
                         self.updater.check(&self.sp, true);

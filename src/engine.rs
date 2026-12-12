@@ -5,7 +5,7 @@
 //! a download queue, seed ratio and idle limits, an alternative-speed schedule,
 //! a watch folder, and per-torrent statistics that survive restarts.
 //!
-//! The GUI, the web UI and the CLI all go through this one type.
+//! The GUI and the CLI (through [`crate::control`]) both go through this one type.
 
 use std::collections::{HashMap, HashSet};
 use std::net::{Ipv6Addr, SocketAddr};
