@@ -3,6 +3,18 @@
 Each release's section here becomes its release notes on GitHub, which the
 in-app updater shows before installing.
 
+## Unreleased
+
+- Tracker errors are now visible. A download that gets no peers because its
+  trackers refuse it or do not answer shows **Tracker error** in the list and
+  in `ferrent list`, and the Trackers tab shows each tracker's last answer.
+- Ferrent now identifies itself to trackers and peers as Ferrent instead of as
+  its library, rqbit.
+- The default port is now 27413. The old one, 51413, is also Transmission's
+  default, so the two clashed when both ran. If you saved your preferences
+  before, your port stays as it was: change it in Preferences → Network.
+- `ferrent list | head` no longer crashes.
+
 ## 0.2.1
 
 - The app icon is now black and white, to match the new look. Your dock or

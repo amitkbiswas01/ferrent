@@ -101,7 +101,9 @@ impl Default for Settings {
             alt_speed_end: 17 * 60,
             alt_speed_days: 0b0111_1111,
 
-            peer_port: 51413,
+            // Not 51413, Transmission's default: the two would fight over the
+            // port when both run.
+            peer_port: 27413,
             utp_enabled: true,
             upnp_enabled: true,
             dht_enabled: true,

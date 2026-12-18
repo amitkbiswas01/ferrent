@@ -26,7 +26,7 @@ Linux desktop already has.
 | Speed | Download/upload limits, alternative "turtle" limits, turtle schedule by time and weekday |
 | Automation | Watch folder: new `.torrent` files are added, then renamed `*.torrent.added` (or deleted, if you choose) |
 | Create | Make `.torrent` files from a file or folder, and start seeding at once |
-| Details | General info, per-file progress, peers, trackers, copy magnet link |
+| Details | General info, per-file progress, peers, each tracker's last answer or error, copy magnet link |
 | Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |
 | Command line | `ferrent` commands control the running app or a windowless daemon; nothing listens on the network |
 | Look | Black and white, light or dark: follows your desktop's setting, or pick one with the theme button. In the list, the line under each torrent is its progress bar |
@@ -161,8 +161,16 @@ Run `ferrent --help` or `ferrent <command> --help` for all options.
 | `~/.local/share/ferrent/update/` | A downloaded update, until it is installed |
 
 Network settings (port, µTP, UPnP, DHT, LSD, peer limit, blocklist) apply after
-a restart. While Ferrent runs, `$XDG_RUNTIME_DIR/ferrent/control.sock` is the
+a restart. The default port is 27413. While Ferrent runs, `$XDG_RUNTIME_DIR/ferrent/control.sock` is the
 socket the `ferrent` commands use.
+
+## A download does not start
+
+If the list shows **Tracker error**, the tracker answered with an error or did
+not answer at all; the Trackers tab shows its message. Private trackers often
+accept only clients on their own list and may refuse Ferrent. Ferrent always
+identifies itself as Ferrent (`Ferrent/<version>`, peer ID `-FE…-`), so ask the
+tracker's staff whether they allow it.
 
 ## Security
 
@@ -201,6 +209,7 @@ src/
   settings.rs   Settings and XDG paths
   control.rs    Unix-socket control channel: server, and the client the CLI
                 and the single-instance hand-off use
+  trackers.rs   Last answer or error of each tracker, read from librqbit's log events
   desktop.rs    .desktop entry, icon, magnet/MIME registration
   gui/          egui desktop app: main window, details panel, dialogs, preferences
 assets/
@@ -223,7 +232,7 @@ Compared with Transmission, these are missing:
 - File priorities (high/normal/low). Files can only be downloaded or skipped.
 - Per-torrent speed limits, and a separate seeding queue.
 - Moving a torrent's data to another folder, and a separate "incomplete" folder.
-- Tracker status (last announce, seeds/leechers per tracker), and editing trackers.
+- Seeds and leechers per tracker, and editing trackers.
 - Transmission RPC compatibility: remote apps made for Transmission do not work.
 - Web seeds and WebTorrent (WebRTC) peers.
 - A magnet link whose only peers are on your LAN (no DHT, no trackers) can

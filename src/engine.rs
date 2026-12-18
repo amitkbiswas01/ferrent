@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
 use crate::settings::{self, Settings, paths};
+use crate::trackers::{self, TrackerState};
 
 type Handle = Arc<ManagedTorrent>;
 
@@ -102,6 +103,8 @@ pub struct TorrentRow {
     pub name: String,
     pub status: Status,
     pub error: Option<String>,
+    /// Set while a download has no peers and all its trackers are failing.
+    pub tracker_error: Option<String>,
     /// 0.0 ..= 1.0 of the selected files (or of the data check while checking).
     pub progress: f64,
     pub have_bytes: u64,
@@ -131,6 +134,13 @@ pub struct FileRow {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct TrackerRow {
+    pub url: String,
+    /// `None` while the torrent does not announce to this tracker.
+    pub state: Option<TrackerState>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct PeerRow {
     pub addr: String,
     pub client: Option<String>,
@@ -150,7 +160,7 @@ pub struct TorrentDetails {
     pub piece_count: u32,
     pub piece_size: u32,
     pub files: Vec<FileRow>,
-    pub trackers: Vec<String>,
+    pub trackers: Vec<TrackerRow>,
     pub peers: Vec<PeerRow>,
     pub ratio_mode: RatioMode,
 }
@@ -625,6 +635,7 @@ impl Engine {
                 name: p.name.clone(),
                 status: Status::Metadata,
                 error: None,
+                tracker_error: None,
                 progress: 0.0,
                 have_bytes: 0,
                 total_bytes: 0,
@@ -688,6 +699,7 @@ impl Engine {
 
         let mut trackers: Vec<String> = h.shared().trackers.iter().map(|u| u.to_string()).collect();
         trackers.sort();
+        let mut tracker_states = trackers::states(&row.info_hash);
 
         let peers = match self
             .api
@@ -723,7 +735,13 @@ impl Engine {
             piece_count,
             piece_size,
             files,
-            trackers,
+            trackers: trackers
+                .into_iter()
+                .map(|url| TrackerRow {
+                    state: tracker_states.remove(&url),
+                    url,
+                })
+                .collect(),
             peers,
             ratio_mode: extra.map(|e| e.ratio_mode).unwrap_or_default(),
             row,
@@ -1445,8 +1463,21 @@ fn session_options(s: &Settings, port: u16) -> SessionOptions {
             .then(|| s.blocklist_url.trim().to_owned()),
         peer_limit: Some(s.peer_limit_per_torrent.max(1)),
         disable_local_service_discovery: !s.lsd_enabled,
+        // Tell trackers and peers that this is Ferrent, not plain rqbit.
+        client_name_and_version: Some(concat!("Ferrent/", env!("CARGO_PKG_VERSION")).to_owned()),
+        peer_id: Some(librqbit::generate_azereus_style(*b"FE", own_version())),
         ..Default::default()
     }
+}
+
+fn own_version() -> (u8, u8, u8, u8) {
+    let n = |s: &str| s.parse().unwrap_or(0);
+    (
+        n(env!("CARGO_PKG_VERSION_MAJOR")),
+        n(env!("CARGO_PKG_VERSION_MINOR")),
+        n(env!("CARGO_PKG_VERSION_PATCH")),
+        0,
+    )
 }
 
 fn to_add_torrent(source: &Source) -> anyhow::Result<AddTorrent<'_>> {
@@ -1523,6 +1554,9 @@ fn make_row(id: usize, h: &ManagedTorrent, extra: Option<&Extra>) -> TorrentRow 
         name: h.name().unwrap_or_else(|| hash_of(h)),
         status,
         error: st.error.clone(),
+        tracker_error: (status == Status::Downloading && peers == 0)
+            .then(|| trackers::failure(&hash_of(h)))
+            .flatten(),
         progress,
         have_bytes: st.progress_bytes,
         total_bytes: st.total_bytes,

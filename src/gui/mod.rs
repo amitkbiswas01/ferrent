@@ -196,7 +196,7 @@ impl Filter {
             Filter::Seeding => r.status == Status::Seeding,
             Filter::Paused => matches!(r.status, Status::Stopped | Status::Finished),
             Filter::Complete => r.total_bytes > 0 && r.have_bytes >= r.total_bytes,
-            Filter::Errors => r.status == Status::Error,
+            Filter::Errors => r.status == Status::Error || r.tracker_error.is_some(),
         }
     }
 }
@@ -1246,11 +1246,17 @@ fn draw_cell(ui: &mut egui::Ui, key: SortKey, r: &TorrentRow) {
             });
         }
         SortKey::Status => {
-            let mut t = RichText::new(r.status.label());
+            let mut t = RichText::new(match r.tracker_error {
+                Some(_) => "Tracker error",
+                None => r.status.label(),
+            });
             if matches!(r.status, Status::Downloading | Status::Error) {
                 t = t.strong();
             }
-            cell(ui, t);
+            let resp = cell(ui, t);
+            if let Some(e) = r.tracker_error.as_ref().or(r.error.as_ref()) {
+                resp.on_hover_text(e);
+            }
         }
         SortKey::Down => {
             cell(ui, format::speed(r.down_bps));

@@ -4,6 +4,7 @@ mod engine;
 mod format;
 mod gui;
 mod settings;
+mod trackers;
 mod update;
 
 use std::path::PathBuf;
@@ -12,6 +13,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use tracing::{error, warn};
+use tracing_subscriber::{Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::control::{Action, Client, Request};
 use crate::engine::{Engine, Source};
@@ -100,7 +102,10 @@ enum Command {
 fn main() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| "ferrent=info,librqbit=warn,warn".into());
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().with_filter(filter))
+        .with(trackers::layer())
+        .init();
 
     if let Err(e) = run() {
         eprintln!("error: {e:#}");
@@ -217,11 +222,11 @@ async fn run_command(cmd: Command) -> anyhow::Result<()> {
             c.add(&items, paused.then_some(true)).await?;
             println!("Added {} item(s).", items.len());
         }
-        Command::List => print_list(&c.request(&Request::List).await?),
+        Command::List => print_list(&c.request(&Request::List).await?)?,
         Command::Status => {
             let s = c.request(&Request::Session).await?;
             let n = |k: &str| s.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
-            println!(
+            print_lines(&format!(
                 "Down {}  Up {}  Torrents {} ({} active)  Alt speed {}  Port {}  DHT nodes {}",
                 format::speed_always(n("down_bps")),
                 format::speed_always(n("up_bps")),
@@ -234,7 +239,7 @@ async fn run_command(cmd: Command) -> anyhow::Result<()> {
                 },
                 s["listen_port"],
                 s["dht_nodes"],
-            );
+            ))?;
         }
         Command::Start { ids, now } => {
             c.action(&ids, if now { Action::StartNow } else { Action::Start })
@@ -264,9 +269,19 @@ async fn run_command(cmd: Command) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn print_list(v: &serde_json::Value) {
+/// Print to stdout. A reader that stops early (`ferrent list | head`) is not
+/// an error.
+fn print_lines(text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    match writeln!(std::io::stdout(), "{text}") {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        r => r,
+    }
+}
+
+fn print_list(v: &serde_json::Value) -> std::io::Result<()> {
     let rows = v.as_array().cloned().unwrap_or_default();
-    println!(
+    let mut out = format!(
         "{:>4}  {:>6}  {:>9}  {:<17}  {:>11}  {:>11}  {:>6}  Name",
         "ID", "Done", "Size", "Status", "Down", "Up", "Ratio"
     );
@@ -278,8 +293,8 @@ fn print_list(v: &serde_json::Value) {
         let status: crate::engine::Status =
             serde_json::from_value(r["status"].clone()).unwrap_or(crate::engine::Status::Error);
         let u = |k: &str| r[k].as_u64().unwrap_or(0);
-        println!(
-            "{:>4}  {:>6}  {:>9}  {:<17}  {:>11}  {:>11}  {:>6}  {}",
+        out.push_str(&format!(
+            "\n{:>4}  {:>6}  {:>9}  {:<17}  {:>11}  {:>11}  {:>6}  {}",
             id,
             format::percent(r["progress"].as_f64().unwrap_or(0.0)),
             format::size(u("total_bytes")),
@@ -288,8 +303,12 @@ fn print_list(v: &serde_json::Value) {
             format::speed(u("up_bps")),
             format::ratio(r["ratio"].as_f64().unwrap_or(f64::INFINITY)),
             printable(r["name"].as_str().unwrap_or("")),
-        );
+        ));
+        if let Some(e) = r["tracker_error"].as_str() {
+            out.push_str(&format!("\n{:>4}  Tracker error: {}", "", printable(e)));
+        }
     }
+    print_lines(&out)
 }
 
 /// Torrent names come from strangers: drop control characters so a name can

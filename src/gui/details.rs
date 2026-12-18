@@ -10,6 +10,7 @@ use super::theme::{self, Fill};
 use super::{App, cell, open_external};
 use crate::engine::{RatioMode, TorrentDetails};
 use crate::format;
+use crate::trackers::TrackerState;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tab {
@@ -139,6 +140,9 @@ fn general(app: &mut App, ui: &mut egui::Ui, d: &TorrentDetails) {
                             status = format!("{status}: {e}");
                         }
                         kv(ui, "Status", &status);
+                        if let Some(e) = &r.tracker_error {
+                            kv(ui, "Tracker error", e);
+                        }
                         kv(
                             ui,
                             "Have",
@@ -416,11 +420,26 @@ fn trackers(ui: &mut egui::Ui, d: &TorrentDetails) {
         .show(ui, |ui| {
             for t in &d.trackers {
                 ui.horizontal(|ui| {
-                    ui.monospace(t);
+                    ui.monospace(&t.url);
                     if ui.small_button("📋").on_hover_text("Copy").clicked() {
-                        ui.ctx().copy_text(t.clone());
+                        ui.ctx().copy_text(t.url.clone());
                     }
                 });
+                let text = match &t.state {
+                    None => RichText::new("Not in use").weak(),
+                    Some(TrackerState::Contacting) => {
+                        RichText::new("Waiting for an answer…").weak()
+                    }
+                    Some(TrackerState::Working { at }) => {
+                        RichText::new(format!("Working, last answer {}", format::date(*at))).weak()
+                    }
+                    Some(TrackerState::Failed { at, error }) => {
+                        RichText::new(format!("Error at {}: {error}", format::date(*at)))
+                            .color(ui.visuals().error_fg_color)
+                    }
+                };
+                ui.add(egui::Label::new(text).wrap());
+                ui.add_space(6.0);
             }
         });
 }
