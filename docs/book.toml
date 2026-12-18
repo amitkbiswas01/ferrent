@@ -1,0 +1,18 @@
+[book]
+title = "Ferrent"
+description = "A BitTorrent client for Linux, with a desktop window and a command line."
+authors = ["Amit Biswas"]
+language = "en"
+
+[output.html]
+site-url = "/ferrent/"
+no-section-label = true
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/ferrent.css"]
+additional-js = ["theme/ferrent.js"]
+git-repository-url = "https://github.com/amitkbiswas01/ferrent"
+edit-url-template = "https://github.com/amitkbiswas01/ferrent/edit/main/docs/{path}"
+
+[output.html.print]
+enable = false

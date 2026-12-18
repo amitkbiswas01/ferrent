@@ -1,0 +1,131 @@
+/* Ferrent's look: matte black and white, no accent color. "navy" is the dark
+   theme; ferrent.js renames it and hides the others. */
+
+.light {
+    --bg: #f7f7f7;
+    --fg: #2a2a2a;
+    --strong: #000;
+    --sidebar-bg: #ececec;
+    --sidebar-fg: #3a3a3a;
+    --sidebar-non-existant: #8a8a8a;
+    --sidebar-active: #000;
+    --sidebar-spacer: #d6d6d6;
+    --sidebar-header-border-color: #000;
+    --icons: #6a6a6a;
+    --icons-hover: #000;
+    --links: #000;
+    --inline-code-color: #111;
+    --code-bg: #eaeaea;
+    --theme-popup-bg: #fff;
+    --theme-popup-border: #cfcfcf;
+    --theme-hover: #ececec;
+    --quote-bg: #eee;
+    --quote-border: #d0d0d0;
+    --warning-border: #000;
+    --table-border-color: #d9d9d9;
+    --table-header-bg: #e6e6e6;
+    --table-alternate-bg: #f1f1f1;
+    --searchbar-border-color: #b5b5b5;
+    --searchbar-bg: #fff;
+    --searchbar-fg: #000;
+    --searchbar-shadow-color: #b5b5b5;
+    --searchresults-header-fg: #666;
+    --searchresults-border-color: #b5b5b5;
+    --searchresults-li-bg: #ececec;
+    --search-mark-bg: #d0d0d0;
+    --footnote-highlight: #888;
+    --copy-button-filter: grayscale(1) brightness(0.45);
+    --copy-button-filter-hover: brightness(0);
+}
+
+.navy {
+    --bg: #141414;
+    --fg: #c8c8c8;
+    --strong: #fff;
+    --sidebar-bg: #1b1b1b;
+    --sidebar-fg: #b8b8b8;
+    --sidebar-non-existant: #6f6f6f;
+    --sidebar-active: #fff;
+    --sidebar-spacer: #303030;
+    --sidebar-header-border-color: #fff;
+    --icons: #8f8f8f;
+    --icons-hover: #fff;
+    --links: #fff;
+    --inline-code-color: #ededed;
+    --code-bg: #222;
+    --theme-popup-bg: #1f1f1f;
+    --theme-popup-border: #3c3c3c;
+    --theme-hover: #303030;
+    --quote-bg: #1f1f1f;
+    --quote-border: #3a3a3a;
+    --warning-border: #fff;
+    --table-border-color: #2c2c2c;
+    --table-header-bg: #262626;
+    --table-alternate-bg: #191919;
+    --searchbar-border-color: #444;
+    --searchbar-bg: #0e0e0e;
+    --searchbar-fg: #fff;
+    --searchbar-shadow-color: #555;
+    --searchresults-header-fg: #999;
+    --searchresults-border-color: #444;
+    --searchresults-li-bg: #232323;
+    --search-mark-bg: #4a4a4a;
+    --footnote-highlight: #777;
+    --copy-button-filter: grayscale(1) invert(0.6);
+    --copy-button-filter-hover: brightness(0) invert(1);
+}
+
+.light, .navy {
+    --blockquote-note-color: var(--strong);
+    --blockquote-tip-color: var(--strong);
+    --blockquote-important-color: var(--strong);
+    --blockquote-warning-color: var(--strong);
+    --blockquote-caution-color: var(--strong);
+}
+
+.content .header:link, .content .header:visited, .content strong, .menu-title {
+    color: var(--strong);
+}
+
+/* Links have no color of their own, so they are underlined. */
+.content main a:not(.header) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+.content main a:not(.header):hover {
+    text-decoration-thickness: 2px;
+}
+
+/* Code: shades of gray instead of syntax colors. */
+.hljs, :not(pre) > code.hljs {
+    background: var(--code-bg);
+    color: var(--inline-code-color);
+}
+.hljs span {
+    color: inherit;
+}
+.hljs .hljs-comment {
+    color: var(--icons);
+    font-style: normal;
+}
+
+.content main img[src$="screenshot.png"] {
+    display: block;
+    border: 1px solid var(--theme-popup-border);
+    border-radius: 6px;
+}
+
+.content main table {
+    margin-inline: 0;
+    width: 100%;
+}
+.content main th {
+    text-align: start;
+}
+.content main td {
+    vertical-align: top;
+}
+.content main td:first-child code {
+    white-space: nowrap;
+}

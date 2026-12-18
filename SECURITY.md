@@ -27,5 +27,6 @@ to tell us too.
 
 ## Design notes
 
-See "Security" in the [README](README.md#security) for how the control socket,
-torrent names, saved files and updates are protected.
+See [Security](https://amitkbiswas01.github.io/ferrent/security.html) in the
+documentation for how the control socket, torrent names, saved files and updates
+are protected.
