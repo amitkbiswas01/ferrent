@@ -8,7 +8,6 @@
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
-use serde::Serialize;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id};
 use tracing::{Event, Level, Subscriber};
@@ -20,8 +19,7 @@ use tracing_subscriber::registry::LookupSpan;
 const TARGET: &str = "librqbit_tracker_comms";
 const MAX_ERROR_CHARS: usize = 300;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case", tag = "state")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrackerState {
     /// Announced, no answer yet.
     Contacting,

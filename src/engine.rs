@@ -38,7 +38,7 @@ const WATCH_EVERY_TICKS: u64 = 5;
 const MAX_MESSAGES: usize = 50;
 
 // ---------------------------------------------------------------------------
-// Public data types (also the JSON shapes of the web API)
+// Public data types
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -94,7 +94,7 @@ pub enum RatioMode {
     Custom(f64),
 }
 
-/// One row of the torrent list.
+/// One row of the torrent list. Also sent as JSON to `ferrent list`.
 #[derive(Clone, Debug, Serialize)]
 pub struct TorrentRow {
     /// Engine id. `None` for magnet links still waiting for metadata.
@@ -124,7 +124,7 @@ pub struct TorrentRow {
     pub download_dir: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct FileRow {
     pub index: usize,
     pub path: String,
@@ -133,24 +133,23 @@ pub struct FileRow {
     pub wanted: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct TrackerRow {
     pub url: String,
     /// `None` while the torrent does not announce to this tracker.
     pub state: Option<TrackerState>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct PeerRow {
     pub addr: String,
     pub client: Option<String>,
-    pub state: String,
     pub transport: String,
     pub downloaded: u64,
     pub uploaded: u64,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct TorrentDetails {
     pub row: TorrentRow,
     pub magnet: String,
@@ -165,9 +164,9 @@ pub struct TorrentDetails {
     pub ratio_mode: RatioMode,
 }
 
+/// Totals for the status bar. Also sent as JSON to `ferrent status`.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SessionInfo {
-    pub version: String,
     pub down_bps: u64,
     pub up_bps: u64,
     pub alt_speed_enabled: bool,
@@ -176,8 +175,6 @@ pub struct SessionInfo {
     pub listen_port: Option<u16>,
     pub dht_nodes: Option<usize>,
     pub restart_required: bool,
-    pub uptime_secs: u64,
-    pub download_dir: String,
 }
 
 /// Where a torrent comes from.
@@ -249,8 +246,7 @@ pub struct Preview {
     pub already_added: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QueueMove {
     Top,
     Up,
@@ -325,7 +321,6 @@ pub struct Engine {
     watch_seen: Mutex<HashSet<PathBuf>>,
     /// Items handed over by another launch of the app; `None` when no GUI runs.
     gui_inbox: Mutex<Option<Vec<String>>>,
-    started: Instant,
 }
 
 fn unix_now() -> i64 {
@@ -346,8 +341,6 @@ fn kib_limit(enabled: bool, kib: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(kib.saturating_mul(1024))
 }
 
-/// librqbit puts multi-file torrents in a sub-folder named after the torrent when
-/// it picks the folder itself. Do the same when we pick the folder explicitly.
 /// Refuse torrents whose top-level file or folder could take over the user's
 /// account: hidden names (".bashrc", ".config", ...), and "bin" when
 /// downloading straight into the home folder, since many distributions put
@@ -375,6 +368,8 @@ fn same_dir(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// librqbit puts multi-file torrents in a sub-folder named after the torrent when
+/// it picks the folder itself. Do the same when we pick the folder explicitly.
 fn subfolder_for(name: &str, file_count: usize, info_hash: &str) -> Option<PathBuf> {
     if file_count < 2 {
         return None;
@@ -445,7 +440,6 @@ impl Engine {
             schedule_state: Mutex::new(None),
             watch_seen: Mutex::new(HashSet::new()),
             gui_inbox: Mutex::new(None),
-            started: Instant::now(),
         });
         engine.apply_speed_limits();
 
@@ -588,7 +582,6 @@ impl Engine {
         let stats = self.session.stats_snapshot();
         let rows = self.torrents();
         SessionInfo {
-            version: env!("CARGO_PKG_VERSION").into(),
             down_bps: stats.download_speed.as_bytes(),
             up_bps: stats.upload_speed.as_bytes(),
             alt_speed_enabled: self.settings.read().unwrap().alt_speed_enabled,
@@ -600,14 +593,6 @@ impl Engine {
                 .get_dht()
                 .map(|d| d.stats().routing_table_size + d.stats().routing_table_size_v6),
             restart_required: self.restart_required.load(Ordering::Relaxed),
-            uptime_secs: self.started.elapsed().as_secs(),
-            download_dir: self
-                .settings
-                .read()
-                .unwrap()
-                .download_dir
-                .display()
-                .to_string(),
         }
     }
 
@@ -712,7 +697,6 @@ impl Engine {
                     .map(|(addr, p)| PeerRow {
                         addr: addr.clone(),
                         client: p.client_name.clone(),
-                        state: p.state.to_string(),
                         transport: serde_json::to_value(p.conn_kind)
                             .ok()
                             .and_then(|v| v.as_str().map(str::to_owned))

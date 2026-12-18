@@ -28,7 +28,7 @@ Linux desktop already has.
 | Create | Make `.torrent` files from a file or folder, and start seeding at once |
 | Details | General info, per-file progress, peers, each tracker's last answer or error, copy magnet link |
 | Other | Blocklist URL (P2P format, plain or gzip), desktop notifications, ratios that survive restarts, single instance |
-| Command line | `ferrent` commands control the running app or a windowless daemon; nothing listens on the network |
+| Command line | `ferrent` commands control the running app or a windowless daemon over a private socket, not a network port |
 | Look | Black and white, light or dark: follows your desktop's setting, or pick one with the theme button. In the list, the line under each torrent is its progress bar |
 
 ## Install
@@ -261,7 +261,7 @@ matching tag. The release workflow builds `.deb` and `.tar.gz` files for
 x86_64 and arm64 and attaches them:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag -a vX.Y.Z -m "Ferrent X.Y.Z" && git push origin vX.Y.Z
 ```
 
 Releases must be signed, or the workflow stops. The private key lives in the

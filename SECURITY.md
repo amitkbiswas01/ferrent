@@ -27,5 +27,5 @@ to tell us too.
 
 ## Design notes
 
-See "Security" in the [README](README.md#security) for what the control socket
-protects against, and what they do not.
+See "Security" in the [README](README.md#security) for how the control socket,
+torrent names, saved files and updates are protected.
