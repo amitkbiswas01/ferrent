@@ -3,7 +3,7 @@
 Each release's section here becomes its release notes on GitHub, which the
 in-app updater shows before installing.
 
-## Unreleased
+## 0.3.0
 
 - Tracker errors are now visible. A download that gets no peers because its
   trackers refuse it or do not answer shows **Tracker error** in the list and
